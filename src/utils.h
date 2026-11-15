@@ -42,14 +42,6 @@ struct PointCloud
 
     std::vector<Point> pts;
 
-    void append(Eigen::Vector3f vecIn) {
-        Point pt;
-        pt.x = vecIn.x();
-        pt.y = vecIn.y();
-        pt.z = vecIn.z();
-        pts.push_back(pt);
-    }
-
     // Must return the number of data points
     inline size_t kdtree_get_point_count() const { return pts.size(); }
 

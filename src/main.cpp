@@ -74,6 +74,7 @@ std::vector<plane> allPlanes;
 
 std::vector<Eigen::Vector3f> path;
 std::vector<Eigen::Quaternionf> orientPath;
+std::vector<Eigen::Matrix<float, 6, 6>> pathCovariances;
 
 Eigen::Quaterniond Orientation(1.0, 0.0, 0.0, 0.0);
 Eigen::Vector3d position(0.0, 0.0, 0.0);
@@ -203,7 +204,8 @@ static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distrib
     }
     covariance = covariance/(matches-1);
     plane newPlane(covariance, mean, iteration);
-    cloud.append(newPlane.getMean() + position);
+    Eigen::Vector3f globalPos = newPlane.getMean() + position.cast<float>();
+    cloud.pts.push_back({globalPos.x(), globalPos.y(), globalPos.z()});
     std::sort(planeMatches.rbegin(), planeMatches.rend());
     for (int index : planeMatches) {
       if (index < localCloud.size()) {
@@ -216,24 +218,39 @@ static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distrib
   return newPlane;
 }
 
-/*static void makePlaneConstraint(plane pastPlaneGlobal, plane newPlaneGlobal) {
+static void makePlaneConstraint(Eigen::Vector<float, 6> mean, Eigen::Matrix<float, 6, 6> covariance, int pastIteration, int newIteration) {
 
-}*/
+}
 
-#define MAX_STDEVS 2
+static float computeMahalanobisSqr(Eigen::Vector<float, 6> mean, Eigen::Matrix<float, 6, 6> covariance) {
+  Eigen::LLT<Eigen::Matrix<float, 6, 6>> llt(covariance);
+  return mean.dot(llt.solve(mean));
+}
+
+#define MAX_MAH_SQR 12.6
 static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
   float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getUnitNorm().dot(newPlaneGlobal.getUnitNorm())));
   if (dAngleRad >= HALF_PI) { //Quarters the possibilities immediately with low compute
     return false;
   }
-  Eigen::Matrix<float, 6, 6> fullCovariances;
+  Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlaneGlobal.getUnitNorm(), pastPlaneGlobal.getUnitNorm());
+  Eigen::Matrix<float, 6, 6> planeCovs = Eigen::Matrix<float, 6, 6>::Zero();
+  planeCovs.topLeftCorner(3, 3) = newPlaneGlobal.getCov() + pastPlaneGlobal.getCov();
+  Eigen::Matrix<float, 6, 6> covarianceSum = pathCovariances[newPlaneGlobal.getIteration()] + pathCovariances[pastPlaneGlobal.getIteration()] + planeCovs;
   Eigen::Vector<float, 6> mean;
+  mean << (newPlaneGlobal.getMean() - pastPlaneGlobal.getMean()), (normalMappingQuaternion.toRotationMatrix().eulerAngles(2, 1, 0));
+  if (computeMahalanobisSqr(mean, covarianceSum) <= MAX_MAH_SQR) {
+    makePlaneConstraint(mean, covarianceSum, pastPlaneGlobal.getIteration(), newPlaneGlobal.getIteration());
+    return true;
+  }
+  return false;
 }
 
-static plane applySensorPos(plane inputPlane) {
+static plane globalizePlane(plane inputPlane) {
   Eigen::Quaternionf quaternion = orientPath[inputPlane.getIteration()];
   Eigen::Vector3f position = path[inputPlane.getIteration()];
-  plane outputPlane (quaternion * Eigen::Matrix3f::Zero(), (quaternion * inputPlane.getMean()) + position, inputPlane.getIteration());
+  plane outputPlane (quaternion * inputPlane.getCov(), (quaternion * inputPlane.getMean()) + position, inputPlane.getIteration());
+  return outputPlane;
 }
 
 #define CLOSE_PLANE_COUNT 25
@@ -248,18 +265,16 @@ static void constrainByPlane(plane newPlaneGlobal) {
 
     tree_index.findNeighbors(resultSet, query_pt);
     for (const auto& index : ret_index) {
-      plane pastPlaneGlobal = applySensorPos(allPlanes[index]);
-      if (doConstrain(pastPlaneGlobal, newPlaneGlobal)){
-
-      }
+      plane pastPlaneGlobal = globalizePlane(allPlanes[index]);
+      doConstrain(pastPlaneGlobal, newPlaneGlobal);
     }
   }
 }
 
 static void advanceIteration() {
   iteration++;
-  path.push_back(position);
-  orientPath.push_back(Orientation);
+  path.push_back(position.cast<float>());
+  orientPath.push_back(Orientation.cast<float>());
 }
 
 static void runMatching() {
@@ -289,7 +304,7 @@ static void runMatching() {
       allPlanes.push_back(newPlane);
       ptCount = localCloud.size();
       distributions = makeIntDistros(ptCount);
-      constrainByPlane(applySensorPos(newPlane));
+      constrainByPlane(globalizePlane(newPlane));
     }
   }
   int endCloudSize = cloud.kdtree_get_point_count();
