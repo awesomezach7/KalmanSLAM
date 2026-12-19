@@ -12,7 +12,7 @@ class constraint {
 };
 
 constraint::constraint(Eigen::Matrix<float, 6, 6> covarianceIn, Eigen::Vector<float, 6> meanIn, int newIterationIn, int pastIterationIn){
-    covariance = covariance;
+    covariance = covarianceIn;
     mean = meanIn;
     newIteration = newIterationIn;
     pastIteration = pastIterationIn;
