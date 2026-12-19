@@ -23,9 +23,9 @@
 static SemaphoreHandle_t inertialDataMutex;
 static SemaphoreHandle_t i2cMutex;
 
-#include <serial_write.h>
+#include <support/serial_write.h>
 
-#include <utils.h>
+#include <support/utils.h>
 PointCloud<float> cloud;
 using my_kd_tree_t = nanoflann::KDTreeSingleIndexDynamicAdaptor<
         nanoflann::L2_Simple_Adaptor<float, PointCloud<float>>, PointCloud<float>, 3 /* dim */
@@ -45,8 +45,8 @@ SparkFun_VL53L5CX ToF;
 #define ToFWidth 8
 
 
-#include <plane.h>
-#include <constraint.h>
+#include <support/plane.h>
+#include <support/constraint.h>
 
 int iteration = 0;
 std::vector<plane> allPlanes;
