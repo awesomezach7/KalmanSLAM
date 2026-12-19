@@ -1,4 +1,3 @@
-#include <Arduino.h>
 #include <ArduinoEigen.h>
 
 class plane{

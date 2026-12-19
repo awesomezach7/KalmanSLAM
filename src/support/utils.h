@@ -27,7 +27,6 @@
  *************************************************************************/
 
 #include <cstdlib>
-#include <iostream>
 #include <vector>
 
 template <typename T>

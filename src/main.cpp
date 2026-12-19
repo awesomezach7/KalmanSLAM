@@ -13,7 +13,6 @@
 //GLOBALS AND LIBRARIES
 
 #include <nanoflann.hpp>
-#include <Arduino.h>
 #include <vector>
 #include <random>
 #include <ArduinoEigen.h>
