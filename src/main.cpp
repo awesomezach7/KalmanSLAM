@@ -65,7 +65,6 @@ constexpr double ST_YAW_ANGLES_DEG[64] = {
     225.00, 234.60, 246.80, 261.87, 278.13, 293.20, 305.40, 315.00,
 };
 
-double pdist[64] = {};
 
 #include <plane.h>
 
@@ -146,7 +145,7 @@ struct ptWithDeviation {
 #define MMtoM 0.001
 
 // Very adapted from https://github.com/ferrolho/VL53L5CX-BNO08X-viewer/
-static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData distData) {
+static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData distData, std::array<int, 64> pdist) {
   std::vector<ptWithDeviation> localCloud;
   for (int y = 0 ; y <= ToFWidth * (ToFWidth - 1) ; y += ToFWidth) {
     for (int x = ToFWidth - 1 ; x >= 0 ; x--) {
@@ -278,6 +277,7 @@ static void advanceIteration() {
 }
 
 static void runMatching() {
+  std::array<int, 64> pdist{};
   vTaskDelay(watchdog_delay);
   VL53L5CX_ResultsData distData;
   xSemaphoreTake(i2cMutex, portMAX_DELAY);
@@ -289,7 +289,7 @@ static void runMatching() {
     return;
   }
   advanceIteration();
-  std::vector<ptWithDeviation> localCloud = interpretDistances(distData);
+  std::vector<ptWithDeviation> localCloud = interpretDistances(distData, pdist);
   int ptCount = localCloud.size();
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
