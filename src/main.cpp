@@ -44,27 +44,6 @@ LSM6DSO32Sensor AccGyr(&IMU_I2C);
 SparkFun_VL53L5CX ToF;
 #define ToFWidth 8
 
-constexpr double ST_PITCH_ANGLES_DEG[64] = {
-    59.00, 64.00, 67.50, 70.00, 70.00, 67.50, 64.00, 59.00,
-    64.00, 70.00, 72.90, 74.90, 74.90, 72.90, 70.00, 64.00,
-    67.50, 72.90, 77.40, 80.50, 80.50, 77.40, 72.90, 67.50,
-    70.00, 74.90, 80.50, 85.75, 85.75, 80.50, 74.90, 70.00,
-    70.00, 74.90, 80.50, 85.75, 85.75, 80.50, 74.90, 70.00,
-    67.50, 72.90, 77.40, 80.50, 80.50, 77.40, 72.90, 67.50,
-    64.00, 70.00, 72.90, 74.90, 74.90, 72.90, 70.00, 64.00,
-    59.00, 64.00, 67.50, 70.00, 70.00, 67.50, 64.00, 59.00,
-};
-constexpr double ST_YAW_ANGLES_DEG[64] = {
-    135.00, 125.40, 113.20,  98.13,  81.87,  66.80,  54.60,  45.00,
-    144.60, 135.00, 120.96, 101.31,  78.69,  59.04,  45.00,  35.40,
-    156.80, 149.04, 135.00, 108.45,  71.55,  45.00,  30.96,  23.20,
-    171.87, 168.69, 161.55, 135.00,  45.00,  18.45,  11.31,   8.13,
-    188.13, 191.31, 198.45, 225.00, 315.00, 341.55, 348.69, 351.87,
-    203.20, 210.96, 225.00, 251.55, 288.45, 315.00, 329.04, 336.80,
-    215.40, 225.00, 239.04, 258.69, 281.31, 300.96, 315.00, 324.60,
-    225.00, 234.60, 246.80, 261.87, 278.13, 293.20, 305.40, 315.00,
-};
-
 
 #include <plane.h>
 
@@ -77,13 +56,6 @@ std::vector<Eigen::Matrix<float, 6, 6>> pathCovariances;
 
 Eigen::Quaterniond Orientation(1.0, 0.0, 0.0, 0.0);
 Eigen::Vector3d position(0.0, 0.0, 0.0);
-
-//#include <constraint.h>
-//std::vector<constraint> constraintList;
-
-/*static void makeIMUConstraint() {
-
-}*/
 
 static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Eigen::Vector3d gyroOffset, Eigen::Vector3d gyroVari) {
   unsigned long startTime = micros();
@@ -146,6 +118,26 @@ struct ptWithDeviation {
 
 // Very adapted from https://github.com/ferrolho/VL53L5CX-BNO08X-viewer/
 static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData distData, std::array<int, 64>& pdist) {
+  constexpr double ST_PITCH_ANGLES_DEG[64] = {
+    59.00, 64.00, 67.50, 70.00, 70.00, 67.50, 64.00, 59.00,
+    64.00, 70.00, 72.90, 74.90, 74.90, 72.90, 70.00, 64.00,
+    67.50, 72.90, 77.40, 80.50, 80.50, 77.40, 72.90, 67.50,
+    70.00, 74.90, 80.50, 85.75, 85.75, 80.50, 74.90, 70.00,
+    70.00, 74.90, 80.50, 85.75, 85.75, 80.50, 74.90, 70.00,
+    67.50, 72.90, 77.40, 80.50, 80.50, 77.40, 72.90, 67.50,
+    64.00, 70.00, 72.90, 74.90, 74.90, 72.90, 70.00, 64.00,
+    59.00, 64.00, 67.50, 70.00, 70.00, 67.50, 64.00, 59.00,
+};
+constexpr double ST_YAW_ANGLES_DEG[64] = {
+    135.00, 125.40, 113.20,  98.13,  81.87,  66.80,  54.60,  45.00,
+    144.60, 135.00, 120.96, 101.31,  78.69,  59.04,  45.00,  35.40,
+    156.80, 149.04, 135.00, 108.45,  71.55,  45.00,  30.96,  23.20,
+    171.87, 168.69, 161.55, 135.00,  45.00,  18.45,  11.31,   8.13,
+    188.13, 191.31, 198.45, 225.00, 315.00, 341.55, 348.69, 351.87,
+    203.20, 210.96, 225.00, 251.55, 288.45, 315.00, 329.04, 336.80,
+    215.40, 225.00, 239.04, 258.69, 281.31, 300.96, 315.00, 324.60,
+    225.00, 234.60, 246.80, 261.87, 278.13, 293.20, 305.40, 315.00,
+};
   std::vector<ptWithDeviation> localCloud;
   for (int y = 0 ; y <= ToFWidth * (ToFWidth - 1) ; y += ToFWidth) {
     for (int x = ToFWidth - 1 ; x >= 0 ; x--) {
@@ -173,6 +165,7 @@ static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCo
   return {distribOne, distribTwo, distribThree};
 }
 
+#define RANSAC_FAIL -1
 static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distributions, std::mt19937 gen, std::vector<ptWithDeviation>& localCloud, int ptCount) {
   std::vector<Eigen::Vector3f> randPts;
   std::vector<int> rands;
@@ -213,7 +206,7 @@ static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distrib
     }
     return newPlane;
   }
-  plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), -1);
+  plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
   return newPlane;
 }
 
@@ -271,9 +264,9 @@ static void constrainByPlane(plane newPlaneGlobal) {
 }
 
 static void advanceIteration() {
-  iteration++;
   path.push_back(position.cast<float>());
   orientPath.push_back(Orientation.cast<float>());
+  iteration = path.size() - 1;
 }
 
 static void runMatching(std::array<int, 64>& pdist) {
@@ -298,12 +291,13 @@ static void runMatching(std::array<int, 64>& pdist) {
   while (n < 2 * pow(ptCount, 2)) {
     n++;
     plane newPlane = runRANSAC(distributions, gen, localCloud, ptCount);
-    if (newPlane.getIteration() != -1) {
+    if (newPlane.getIteration() != RANSAC_FAIL) {
       n = 0;
       allPlanes.push_back(newPlane);
       ptCount = localCloud.size();
       distributions = makeIntDistros(ptCount);
-      constrainByPlane(globalizePlane(newPlane));
+      plane globalizedNewPlane = globalizePlane(newPlane);
+      constrainByPlane(globalizedNewPlane);
     }
   }
   int endCloudSize = cloud.kdtree_get_point_count();
