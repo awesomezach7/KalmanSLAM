@@ -56,10 +56,10 @@ struct ptWithDeviation {
 };
 
 #define RANSAC_FAIL -1
-static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distributions, std::mt19937 gen, std::vector<ptWithDeviation>& localCloud, int ptCount) {
+static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distros, std::mt19937 gen, std::vector<ptWithDeviation>& localCloud, int ptCount) {
   std::vector<Eigen::Vector3f> randPts;
   std::vector<int> rands;
-  for (auto& dist : distributions) {
+  for (auto& dist : distros) {
     int rand = dist(gen);
     for (const auto& prevRand : rands) {
       rand += int(rand >= prevRand);
@@ -140,7 +140,8 @@ static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData dist
         double st_ray_dir_x = -std::cos(yaw_rad) * std::cos(pitch_rad) / std::sin(pitch_rad);
         double st_ray_dir_y = std::sin(yaw_rad) * std::cos(pitch_rad) / std::sin(pitch_rad);
         ptWithDeviation point;
-        point.vec = Eigen::Vector3f({static_cast<float>(st_ray_dir_y * distMeters), static_cast<float>(st_ray_dir_x * distMeters), static_cast<float>(distMeters)});
+        Eigen::Vector3d doubleVec({st_ray_dir_y * distMeters, st_ray_dir_x * distMeters, distMeters});
+        point.vec = doubleVec.cast<float>();
         point.deviation = distData.range_sigma_mm[x+y] * MMtoM;
         localCloud.push_back(point);
         pdist[x+y] = distMeters;
@@ -174,15 +175,15 @@ static void runMatching(std::array<int, 64>& pdist) {
   int startCloudSize = cloud.kdtree_get_point_count();
   std::random_device randDevice;
   std::mt19937 gen(randDevice());
-  std::array<std::uniform_int_distribution<int>, 3> distributions = makeIntDistros(ptCount);
+  std::array<std::uniform_int_distribution<int>, 3> distros = makeIntDistros(ptCount);
   while (n < 2 * pow(ptCount, 2)) {
     n++;
-    plane newPlane = runRANSAC(distributions, gen, localCloud, ptCount);
+    plane newPlane = runRANSAC(distros, gen, localCloud, ptCount);
     if (newPlane.getIteration() != RANSAC_FAIL) {
       n = 0;
       allPlanes.push_back(newPlane);
       ptCount = localCloud.size();
-      distributions = makeIntDistros(ptCount);
+      distros = makeIntDistros(ptCount);
       plane globalizedNewPlane = globalizePlane(newPlane);
       constrainByPlane(globalizedNewPlane);
     }

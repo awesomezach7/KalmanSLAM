@@ -94,15 +94,17 @@ static void imuCalibrator(void * pvParameters) {
     &matchTask,
     1
   );
-  xTaskCreatePinnedToCore(
-    aligner,
-    "Core0Task",
-    32768,
-    NULL,
-    3,
-    &Core0Task,
-    0
-  );
+  if (DO_ALIGN) {
+    xTaskCreatePinnedToCore(
+        aligner,
+        "Core0Task",
+        32768,
+        NULL,
+        3,
+        &Core0Task,
+        0
+    );
+    }
   xTaskCreatePinnedToCore(
     SerialLogger,
     "SerialLog",
