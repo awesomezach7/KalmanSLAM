@@ -19,7 +19,7 @@
 
 #define watchdog_delay pdMS_TO_TICKS(1)
 
-static SemaphoreHandle_t inertialDataMutex;
+static SemaphoreHandle_t locationsMutex;
 static SemaphoreHandle_t i2cMutex;
 
 #include <support/utils.h>
@@ -99,7 +99,7 @@ void setup() {
   ToF.startRanging();
   dump_mem_usage();
   delay(1);
-  inertialDataMutex = xSemaphoreCreateMutex();
+  locationsMutex = xSemaphoreCreateMutex();
   i2cMutex = xSemaphoreCreateMutex();
   
   xTaskCreatePinnedToCore(

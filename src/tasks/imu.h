@@ -23,11 +23,11 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
     gyroscope += gyroOffset;
     double radConvert = elapsedTimeSeconds * (0.001) * (PI/180.0);
     Eigen::Vector3d dAngleHalf = gyroscope * radConvert * (0.5);
-    xSemaphoreTake(inertialDataMutex, portMAX_DELAY);
+    xSemaphoreTake(locationsMutex, portMAX_DELAY);
     Orientation *= Eigen::Quaterniond(cos(dAngleHalf.norm()), sin(dAngleHalf[0]), 
                                       sin(dAngleHalf[1]), sin(dAngleHalf[2]));
     Orientation.normalize();
-    xSemaphoreGive(inertialDataMutex);
+    xSemaphoreGive(locationsMutex);
 
     int32_t acc[3];
     xSemaphoreTake(i2cMutex, portMAX_DELAY);
@@ -35,7 +35,7 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
     xSemaphoreGive(i2cMutex);
     Eigen::Vector3d accelerometer = {static_cast<double>(acc[0]), static_cast<double>(acc[1]), static_cast<double>(acc[2])};
     accelerometer = (accelerometer + accOffset) * gravAccel/1000;
-    xSemaphoreTake(inertialDataMutex, portMAX_DELAY);
+    xSemaphoreTake(locationsMutex, portMAX_DELAY);
     Eigen::Vector3d trueAccel(Orientation * accelerometer);
     trueAccel[2] -= gravAccel;
     velocity += trueAccel * elapsedTimeSeconds;
@@ -47,7 +47,7 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
       static_cast<float>(velocity[0]), static_cast<float>(velocity[1]), static_cast<float>(velocity[2]),
       static_cast<float>(elapsedTimeSeconds * 1000.0)
     };
-    xSemaphoreGive(inertialDataMutex);
+    xSemaphoreGive(locationsMutex);
     serial_write("inertialUpdate: ", inertialUpdateData);
   }
 }

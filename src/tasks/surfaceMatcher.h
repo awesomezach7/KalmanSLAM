@@ -152,9 +152,11 @@ static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData dist
 }
 
 static void advanceIteration() {
+  xSemaphoreTake(locationsMutex, portMAX_DELAY);
   path.push_back(position.cast<float>());
   orientPath.push_back(Orientation.cast<float>());
   iteration = path.size() - 1;
+  xSemaphoreGive(locationsMutex);
 }
 
 static void runMatching(std::array<int, 64>& pdist) {
