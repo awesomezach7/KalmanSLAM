@@ -183,11 +183,12 @@ static void runMatching(std::array<int, 64>& pdist) {
     plane newPlane = runRANSAC(distros, gen, localCloud, ptCount);
     if (newPlane.getIteration() != RANSAC_FAIL) {
       n = 0;
-      allPlanes.push_back(newPlane);
       ptCount = localCloud.size();
       distros = makeIntDistros(ptCount);
+      allPlanes.push_back(newPlane);
       plane globalizedNewPlane = globalizePlane(newPlane);
-      constrainByPlane(globalizedNewPlane);
+      serial_write("planeUpdate", globalizedNewPlane.getSerialData());
+      //constrainByPlane(globalizedNewPlane);
     }
   }
   int endCloudSize = cloud.kdtree_get_point_count();

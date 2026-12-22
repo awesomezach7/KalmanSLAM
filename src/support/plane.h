@@ -8,6 +8,7 @@ class plane{
         Eigen::Vector3f getMean();
         Eigen::Vector3f getUnitNorm();
         int getIteration();
+        std::vector<float> getSerialData();
     private:
         std::array<float, 6> covariances;
         Eigen::Vector3f mean;
@@ -48,4 +49,15 @@ Eigen::Vector3f plane::getMean() {
 
 int plane::getIteration() {
     return iteration;
+}
+
+std::vector<float> plane::getSerialData() {
+  Eigen::Matrix3f decompressedCovs = decompressCov(covariances);
+  std::vector<float> serialData = {
+    mean.x(), mean.y(), mean.z(),
+    decompressedCovs[0], decompressedCovs[1], decompressedCovs[2], 
+    decompressedCovs[3], decompressedCovs[4], decompressedCovs[5], 
+    decompressedCovs[6], decompressedCovs[7], decompressedCovs[8] 
+  };
+  return serialData;
 }

@@ -11,7 +11,7 @@ from collections import deque
 
 import struct
 
-step_through = False
+step_through = True
 breadboardScale = 2
 
 ports = serial.tools.list_ports.comports()
@@ -22,22 +22,20 @@ SerialPort.flushInput()
 SerialPort.flushOutput()
 time.sleep(1)
 
-def step(inputQueue, breadboard, pointCloud, newCloud):
+def step(inputQueue, breadboard, walls):
     cloudUpdated = False
     while cloudUpdated == False:
         identifier = inputQueue.popleft()
         if identifier == 0:
-            pointCloudPoints = inputQueue.popleft()
-            print("Main point cloud updated-------------------------------------------------")
-            pointCloud.points = np.append(pointCloud.points, pointCloudPoints)
-            newCloud.points = pointCloudPoints #Uses newCloud and recolors to indicate new addition to the total pointCloud
+            centersData = inputQueue.popleft()
+            covariancesData = inputQueue.popleft()
+            print("Plane updated")
+            walls.centers = np.append(walls.centers, centersData)
+            walls.covariances = np.append(walls.covariances, covariancesData)
+            walls.opacities = np.append(walls.opacities, [0.6])
+            walls.rgbs = np.append(walls.rgbs, [255, 0, 0])
             cloudUpdated = True
         elif identifier == 1:
-            newCloudPoints = inputQueue.popleft()
-            print("Iteration begun----------------------------------------------------------")
-            newCloud.points = newCloudPoints
-            cloudUpdated = True
-        elif identifier == 2:
             poseData = inputQueue.popleft()
             print("Quaternion = ", poseData[0])
             print("Position = ", poseData[1])
@@ -52,6 +50,7 @@ def main():
     START_MARKER = 0x7E
     END_MARKER = 0x7F
     ESCAPE_BYTE = 0x7D
+    END_LINE = 0x0A
     in_packet = False
     descriptorString = ""
     floatBytes = []
@@ -67,23 +66,19 @@ def main():
         wxyz = tf.SO3.from_quaternion_xyzw(xyzw = np.array([0.0, 0.0, 0.0, 1.0])).wxyz,
         position = (0, 0, 0)
     )
-    pointCloud = server.scene.add_point_cloud(
-        "/Points",
-        points = np.ndarray((0, 3)),
-        colors = (82, 46, 242),
-        point_size = 0.01
+    walls = server.scene.add_gaussian_splats(
+        "/Walls",
+        centers = np.ndarray((0, 3)),
+        covariances = np.ndarray((0, 3, 3)),
+        rgbs = np.ndarray((0, 3)),
+        opacities = np.ndarray((0, 1))
     )
-    newCloud = server.scene.add_point_cloud(
-        "/NewCloud",
-        points = np.ndarray((0,3)),
-        colors = (255, 96, 19),
-        point_size = 0.015
-    )
+    
     print("Open your browser to http://localhost:8080")
     print("Press Ctrl+C to exit")
     if (step_through):
         button = server.gui.add_button(label="Step", color="indigo")
-        button.on_click(lambda _:(step(inputQueue, breadboard, pointCloud, newCloud)))
+        button.on_click(lambda _:(step(inputQueue, breadboard, walls)))
     while True:
         try:
             Input = SerialPort.read(1)[0]
@@ -91,50 +86,36 @@ def main():
             while True:
                 time.sleep(1) # Pause indefinately if serial port is unplugged
         if not in_packet:
-            if Input == START_MARKER :
+            if Input == START_MARKER:
                 in_packet = True
-            elif Input == 0x0A: #End of line, this implies serial_write was called with only a string
+            elif Input == END_LINE:
                 # convert floatBytes list to float list
                 if (len(floatBytes) % 4 == 0 and len(floatBytes) != 0) :
                     num_floats = len(floatBytes) // 4
                     floats = struct.unpack(f'{num_floats}f', bytes(floatBytes))
-                    if descriptorString.strip() == "newPts:":
-                        pointCloudPoints = np.ndarray((0,3))
-                        temp_list = pointCloud.points.tolist()
-                        if step_through:
-                            temp_list = pointCloudPoints.tolist()
-                        for i in range(0, (int(len(floats)/3)-1)): # Start at 1 because 0th index is "NewPts"
-                            try:
-                                if step_through:
-                                    pointCloudPoints = np.append(pointCloudPoints, [floats[3*i], floats[3*i+1], floats[3*i+2]])
-                                else:
-                                    pointCloud.points = np.append(pointCloud.points, [floats[3*i], floats[3*i+1], floats[3*i+2]])
-                            except ValueError, IndexError:
-                                SerialPort.flushInput()
-                                SerialPort.flushOutput()
-                        if step_through:
-                            inputQueue.append(0)
-                            inputQueue.append(pointCloudPoints)
-#                    elif descriptorString.strip() == "oldPts:" and step_through:
-#                        newCloudPoints = np.ndarray((0,3))
-#                        temp_list = newCloudPoints.tolist()
-#                        for i in range(0, (int(len(floats)/3)-1)): # Start at 1 because 0th index is "NewPts"
-#                            try:
-#                                temp_list.append([floats[3*i], floats[3*i+1], floats[3*i+2]])
-#                            except ValueError, IndexError:
-#                                SerialPort.flushInput()
-#                                SerialPort.flushOutput()
-#                        newCloudPoints = np.append(newCloudPoints, temp_list)
-#                        if step_through:
-#                            inputQueue.append(1)
-#                            inputQueue.append(newCloudPoints)
+                    if descriptorString.strip() == "planeUpdate:":
+                        try:
+                            if step_through:
+                                centersData = np.ndarray([floats[0], floats[1], floats[2]])
+                                covariancesData = np.ndarray([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
+                                inputQueue.append(0)
+                                inputQueue.append(centersData)
+                                inputQueue.append(covariancesData)
+                            else:
+                                walls.centers = np.append(walls.centers, [floats[0], floats[1], floats[2]])
+                                walls.covariances = np.append(walls.covariances, [[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
+                                walls.opacities = np.append(walls.opacities, [0.6])
+                                walls.rgbs = np.append(walls.rgbs, [255, 0, 0])
+                        except ValueError, IndexError:
+                            SerialPort.flushInput()
+                            SerialPort.flushOutput()
                     elif descriptorString.strip() == "inertialUpdate:":
                         try:
                             if step_through:
                                 breadboardWxyz = tf.SO3.from_quaternion_xyzw(xyzw = np.array([floats[1], floats[2], floats[3], floats[0]])).wxyz
                                 breadboardPosition = (floats[4], floats[5], floats[6])
                                 breadboardVelocity = (floats[7], floats[8], floats[9])
-                                inputQueue.append(2)
+                                inputQueue.append(1)
                                 inputQueue.append([breadboardWxyz, breadboardPosition, breadboardVelocity])
                             else:
                                 breadboard.wxyz = tf.SO3.from_quaternion_xyzw(xyzw = np.array([floats[1], floats[2], floats[3], floats[0]])).wxyz
