@@ -77,8 +77,6 @@ static plane runRANSAC(std::mt19937& gen, std::vector<ptWithDeviation>& localClo
     for (const auto& prevRand : rands) {
       rand += int(rand >= prevRand);
     }
-    serial_write(String(rand));
-    vTaskDelay(pdMS_TO_TICKS(10));
     rands[i] = rand;
     randPts[i] = localCloud[rand].vec;
     i++;

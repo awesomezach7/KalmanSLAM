@@ -29,17 +29,19 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
     Orientation.normalize();
     xSemaphoreGive(locationsMutex);
 
-    int32_t acc[3];
-    xSemaphoreTake(i2cMutex, portMAX_DELAY);
-    AccGyr.Get_X_Axes(acc);
-    xSemaphoreGive(i2cMutex);
-    Eigen::Vector3d accelerometer = {static_cast<double>(acc[0]), static_cast<double>(acc[1]), static_cast<double>(acc[2])};
-    accelerometer = (accelerometer + accOffset) * gravAccel/1000;
-    xSemaphoreTake(locationsMutex, portMAX_DELAY);
-    Eigen::Vector3d trueAccel(Orientation * accelerometer);
-    trueAccel[2] -= gravAccel;
-    velocity += trueAccel * elapsedTimeSeconds;
-    position += velocity * elapsedTimeSeconds;
+    if (USE_ACCELEROMETER) {
+      int32_t acc[3];
+      xSemaphoreTake(i2cMutex, portMAX_DELAY);
+      AccGyr.Get_X_Axes(acc);
+      xSemaphoreGive(i2cMutex);
+      Eigen::Vector3d accelerometer = {static_cast<double>(acc[0]), static_cast<double>(acc[1]), static_cast<double>(acc[2])};
+      accelerometer = (accelerometer + accOffset) * gravAccel/1000;
+      xSemaphoreTake(locationsMutex, portMAX_DELAY);
+      Eigen::Vector3d trueAccel(Orientation * accelerometer);
+      trueAccel[2] -= gravAccel;
+      velocity += trueAccel * elapsedTimeSeconds;
+      position += velocity * elapsedTimeSeconds;
+    }
 
     std::vector<float> inertialUpdateData = {
       static_cast<float>(Orientation.w()), static_cast<float>(Orientation.x()), static_cast<float>(Orientation.y()), static_cast<float>(Orientation.z()),

@@ -94,6 +94,7 @@ def main():
                     num_floats = len(floatBytes) // 4
                     floats = struct.unpack(f'{num_floats}f', bytes(floatBytes))
                     if descriptorString.strip() == "planeUpdate:":
+                        print("update received")
                         try:
                             if step_through:
                                 centersData = np.ndarray([floats[0], floats[1], floats[2]])
