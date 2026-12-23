@@ -3,7 +3,7 @@
 #define ToF_Sharpness 20
 #define GyroFullScale 500
 #define AccFullScale 8
-#define USE_ACCELEROMETER true
+#define USE_ACCELEROMETER false
 
 #define max_leaf 12
 #define POINT_PLANE_MAX_STDEVS 2
