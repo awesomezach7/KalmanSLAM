@@ -58,6 +58,7 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
 
 #include <tasks/aligner.h>
 
+#define CALIBRATION_SECONDS 3.0
 #define gravMilliGs 1000.0
 static void imuCalibrator(void * pvParameters) {
   unsigned long calibratorStartTime = micros();
@@ -66,7 +67,7 @@ static void imuCalibrator(void * pvParameters) {
   Eigen::Vector3d gyroMean = Eigen::Vector3d::Zero();
   Eigen::Vector3d accM2 = Eigen::Vector3d::Zero();
   Eigen::Vector3d gyroM2 = Eigen::Vector3d::Zero();
-  while((micros() - calibratorStartTime)/1000000.0 < 8.0) {
+  while((micros() - calibratorStartTime)/1000000.0 < CALIBRATION_SECONDS) {
     vTaskDelay(watchdog_delay);
     n++;
     int32_t acc[3];
