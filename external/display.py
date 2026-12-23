@@ -11,7 +11,7 @@ from collections import deque
 
 import struct
 
-step_through = True
+step_through = False
 breadboardScale = 2
 
 ports = serial.tools.list_ports.comports()
@@ -30,10 +30,10 @@ def step(inputQueue, breadboard, walls):
             centersData = inputQueue.popleft()
             covariancesData = inputQueue.popleft()
             print("Plane updated")
-            walls.centers = np.append(walls.centers, centersData)
-            walls.covariances = np.append(walls.covariances, covariancesData)
-            walls.opacities = np.append(walls.opacities, [0.6])
-            walls.rgbs = np.append(walls.rgbs, [255, 0, 0])
+            walls.centers = np.vstack([walls.centers, centersData])
+            walls.covariances = np.vstack([walls.covariances, covariancesData])
+            walls.opacities = np.vstack([walls.opacities, [0.6]])
+            walls.rgbs = np.vstack([walls.rgbs, [255, 0, 0]])
             cloudUpdated = True
         elif identifier == 1:
             poseData = inputQueue.popleft()
@@ -102,10 +102,10 @@ def main():
                                 inputQueue.append(centersData)
                                 inputQueue.append(covariancesData)
                             else:
-                                walls.centers = np.append(walls.centers, [floats[0], floats[1], floats[2]])
-                                walls.covariances = np.append(walls.covariances, [[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
-                                walls.opacities = np.append(walls.opacities, [0.6])
-                                walls.rgbs = np.append(walls.rgbs, [255, 0, 0])
+                                walls.centers = np.vstack([walls.centers, [floats[0], floats[1], floats[2]]])
+                                walls.covariances = np.vstack([walls.covariances, [[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]]])
+                                walls.opacities = np.vstack([walls.opacities, [0.6]])
+                                walls.rgbs = np.vstack([walls.rgbs, [255, 0, 0]])
                         except ValueError, IndexError:
                             SerialPort.flushInput()
                             SerialPort.flushOutput()

@@ -55,8 +55,20 @@ struct ptWithDeviation {
   double deviation;
 };
 
+static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCount) {
+  std::uniform_int_distribution<int> distribOne(0, ptCount-1);
+  std::uniform_int_distribution<int> distribTwo(0, ptCount-2);
+  std::uniform_int_distribution<int> distribThree(0, ptCount-3);
+  return {distribOne, distribTwo, distribThree};
+}
+
 #define RANSAC_FAIL -1
-static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distros, std::mt19937& gen, std::vector<ptWithDeviation>& localCloud, int ptCount) {
+static plane runRANSAC(std::mt19937& gen, std::vector<ptWithDeviation>& localCloud) {
+  if (localCloud.size() < 3) {
+    plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
+    return newPlane;
+  }
+  std::array<std::uniform_int_distribution<int>, 3> distros = makeIntDistros(localCloud.size());
   std::array<Eigen::Vector3f, 3> randPts;
   std::array<int, 3> rands = {-1, -1, -1};
   int i = 0;
@@ -65,6 +77,8 @@ static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distros
     for (const auto& prevRand : rands) {
       rand += int(rand >= prevRand);
     }
+    serial_write(String(rand));
+    vTaskDelay(pdMS_TO_TICKS(10));
     rands[i] = rand;
     randPts[i] = localCloud[rand].vec;
     i++;
@@ -72,7 +86,7 @@ static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distros
   Eigen::Vector3f unitNormal = (randPts[0]-randPts[1]).cross(randPts[0]-randPts[2]).normalized();
 
   std::vector<int> planeMatches;
-  for (int i = 0; i < ptCount; i++) {
+  for (int i = 0; i < localCloud.size(); i++) {
     float normDist = std::abs((localCloud[i].vec-randPts[0]).dot(unitNormal));
     if (normDist < POINT_PLANE_MAX_STDEVS * localCloud[i].deviation) {
       planeMatches.push_back(i);
@@ -101,13 +115,6 @@ static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distros
   }
   plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
   return newPlane;
-}
-
-static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCount) {
-  std::uniform_int_distribution<int> distribOne(0, ptCount-1);
-  std::uniform_int_distribution<int> distribTwo(0, ptCount-2);
-  std::uniform_int_distribution<int> distribThree(0, ptCount-3);
-  return {distribOne, distribTwo, distribThree};
 }
 
 // Very adapted from https://github.com/ferrolho/VL53L5CX-BNO08X-viewer/
@@ -175,17 +182,13 @@ static void runMatching(std::array<int, 64>& pdist, std::mt19937& gen) {
   }
   advanceIteration();
   std::vector<ptWithDeviation> localCloud = interpretDistances(distData, pdist);
-  int ptCount = localCloud.size();
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
-  std::array<std::uniform_int_distribution<int>, 3> distros = makeIntDistros(ptCount);
-  while (n < 2 * pow(ptCount, 2)) {
+  while (n < 2 * pow(localCloud.size(), 2)) {
     n++;
-    plane newPlane = runRANSAC(distros, gen, localCloud, ptCount);
+    plane newPlane = runRANSAC(gen, localCloud);
     if (newPlane.getIteration() != RANSAC_FAIL) {
       n = 0;
-      ptCount = localCloud.size();
-      distros = makeIntDistros(ptCount);
       allPlanes.push_back(newPlane);
       plane globalizedNewPlane = globalizePlane(newPlane);
       serial_write("planeUpdate: ", globalizedNewPlane.getSerialData());
