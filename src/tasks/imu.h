@@ -88,7 +88,7 @@ static void imuCalibrator(void * pvParameters) {
   xTaskCreatePinnedToCore(
     surfaceMatcher,
     "matchTask",
-    8192,
+    16384,
     NULL,
     3,
     &matchTask,
@@ -108,7 +108,7 @@ static void imuCalibrator(void * pvParameters) {
   xTaskCreatePinnedToCore(
     SerialLogger,
     "SerialLog",
-    4096,
+    2048,
     NULL,
     2,
     &SerialLog,

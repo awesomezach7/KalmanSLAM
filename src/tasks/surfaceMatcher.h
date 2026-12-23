@@ -56,15 +56,18 @@ struct ptWithDeviation {
 };
 
 #define RANSAC_FAIL -1
-static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distros, std::mt19937 gen, std::vector<ptWithDeviation>& localCloud, int ptCount) {
-  std::vector<Eigen::Vector3f> randPts;
-  std::vector<int> rands;
+static plane runRANSAC(std::array<std::uniform_int_distribution<int>, 3> distros, std::mt19937& gen, std::vector<ptWithDeviation>& localCloud, int ptCount) {
+  std::array<Eigen::Vector3f, 3> randPts;
+  std::array<int, 3> rands = {-1, -1, -1};
+  int i = 0;
   for (auto& dist : distros) {
     int rand = dist(gen);
     for (const auto& prevRand : rands) {
       rand += int(rand >= prevRand);
     }
-    randPts.push_back(localCloud[rand].vec);
+    rands[i] = rand;
+    randPts[i] = localCloud[rand].vec;
+    i++;
   }
   Eigen::Vector3f unitNormal = (randPts[0]-randPts[1]).cross(randPts[0]-randPts[2]).normalized();
 
@@ -159,7 +162,7 @@ static void advanceIteration() {
   xSemaphoreGive(locationsMutex);
 }
 
-static void runMatching(std::array<int, 64>& pdist) {
+static void runMatching(std::array<int, 64>& pdist, std::mt19937& gen) {
   vTaskDelay(watchdog_delay);
   VL53L5CX_ResultsData distData;
   xSemaphoreTake(i2cMutex, portMAX_DELAY);
@@ -175,8 +178,6 @@ static void runMatching(std::array<int, 64>& pdist) {
   int ptCount = localCloud.size();
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
-  std::random_device randDevice;
-  std::mt19937 gen(randDevice());
   std::array<std::uniform_int_distribution<int>, 3> distros = makeIntDistros(ptCount);
   while (n < 2 * pow(ptCount, 2)) {
     n++;
@@ -187,7 +188,7 @@ static void runMatching(std::array<int, 64>& pdist) {
       distros = makeIntDistros(ptCount);
       allPlanes.push_back(newPlane);
       plane globalizedNewPlane = globalizePlane(newPlane);
-      serial_write("planeUpdate", globalizedNewPlane.getSerialData());
+      serial_write("planeUpdate: ", globalizedNewPlane.getSerialData());
       //constrainByPlane(globalizedNewPlane);
     }
   }
@@ -199,7 +200,9 @@ static void runMatching(std::array<int, 64>& pdist) {
 
 static void surfaceMatcher(void * pvParameters) {
   std::array<int, 64> pdist{};
+  std::random_device randDevice;
+  std::mt19937 gen(randDevice());
   for(;;) {
-    runMatching(pdist);
+    runMatching(pdist, gen);
   }
 }
