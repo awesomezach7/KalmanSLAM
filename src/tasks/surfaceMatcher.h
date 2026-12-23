@@ -115,6 +115,16 @@ static plane runRANSAC(std::mt19937& gen, std::vector<ptWithDeviation>& localClo
   return newPlane;
 }
 
+static void sendCloudData(std::vector<ptWithDeviation> cloud) {
+  std::vector<float> binaryData;
+  for (ptWithDeviation pt : cloud) {
+    binaryData.push_back(pt.vec.x());
+    binaryData.push_back(pt.vec.y());
+    binaryData.push_back(pt.vec.z());
+  }
+  serial_write("recentCloud: ", binaryData);
+}
+
 // Very adapted from https://github.com/ferrolho/VL53L5CX-BNO08X-viewer/
 static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData distData, std::array<int, 64>& pdist) {
   constexpr double ST_PITCH_ANGLES_DEG[64] = {
@@ -180,6 +190,7 @@ static void runMatching(std::array<int, 64>& pdist, std::mt19937& gen) {
   }
   advanceIteration();
   std::vector<ptWithDeviation> localCloud = interpretDistances(distData, pdist);
+  sendCloudData(localCloud);
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
   while (n < 2 * pow(localCloud.size(), 2)) {
