@@ -55,9 +55,9 @@ std::vector<float> plane::getSerialData() {
   Eigen::Matrix3f decompressedCovs = decompressCov(covariances);
   std::vector<float> serialData = {
     mean.x(), mean.y(), mean.z(),
-    decompressedCovs[0], decompressedCovs[1], decompressedCovs[2], 
-    decompressedCovs[3], decompressedCovs[4], decompressedCovs[5], 
-    decompressedCovs[6], decompressedCovs[7], decompressedCovs[8] 
+    decompressedCovs(0), decompressedCovs(1), decompressedCovs(2), 
+    decompressedCovs(3), decompressedCovs(4), decompressedCovs(5), 
+    decompressedCovs(6), decompressedCovs(7), decompressedCovs(8) 
   };
   return serialData;
 }
