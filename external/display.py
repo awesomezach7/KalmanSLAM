@@ -95,21 +95,24 @@ def main():
                     floats = struct.unpack(f'{num_floats}f', bytes(floatBytes))
                     if descriptorString.strip() == "planeUpdate:":
                         print("update received")
-                        try:
-                            if step_through:
-                                centersData = np.ndarray([floats[0], floats[1], floats[2]])
-                                covariancesData = np.ndarray([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
-                                inputQueue.append(0)
-                                inputQueue.append(centersData)
-                                inputQueue.append(covariancesData)
-                            else:
-                                walls.centers = np.vstack([walls.centers, [floats[0], floats[1], floats[2]]])
-                                walls.covariances = np.vstack([walls.covariances, [[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]]])
-                                walls.opacities = np.vstack([walls.opacities, [0.6]])
-                                walls.rgbs = np.vstack([walls.rgbs, [255, 0, 0]])
-                        except ValueError, IndexError:
-                            SerialPort.flushInput()
-                            SerialPort.flushOutput()
+                        #try:
+                        if step_through:
+                            centersData = np.ndarray([floats[0], floats[1], floats[2]])
+                            covariancesData = np.ndarray([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
+                            inputQueue.append(0)
+                            inputQueue.append(centersData)
+                            inputQueue.append(covariancesData)
+                        else:
+                            walls.centers = np.vstack([walls.centers, [[floats[0], floats[1], floats[2]]]])
+                            walls.covariances = np.vstack([walls.covariances, [[[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]]]])
+                            walls.opacities = np.vstack([walls.opacities, [0.6]])
+                            walls.rgbs = np.vstack([walls.rgbs, [240, 140, 40]])
+                            print(walls.centers)
+                            print(walls.covariances)
+                        #except ValueError, IndexError:
+                        #    print("exception")
+                        #    SerialPort.flushInput()
+                        #    SerialPort.flushOutput()
                     elif descriptorString.strip() == "inertialUpdate:":
                         try:
                             if step_through:
