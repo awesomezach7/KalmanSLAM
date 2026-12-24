@@ -1,3 +1,5 @@
+#include <random>
+
 static void makePlaneConstraint(Eigen::Vector<float, 6> mean, Eigen::Matrix<float, 6, 6> covariance, int pastIteration, int newIteration) {
   
 }
@@ -136,7 +138,7 @@ static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData dist
     67.50, 72.90, 77.40, 80.50, 80.50, 77.40, 72.90, 67.50,
     64.00, 70.00, 72.90, 74.90, 74.90, 72.90, 70.00, 64.00,
     59.00, 64.00, 67.50, 70.00, 70.00, 67.50, 64.00, 59.00,
-};
+  };
   constexpr double ST_YAW_ANGLES_DEG[64] = {
     135.00, 125.40, 113.20,  98.13,  81.87,  66.80,  54.60,  45.00,
     144.60, 135.00, 120.96, 101.31,  78.69,  59.04,  45.00,  35.40,
@@ -146,7 +148,7 @@ static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData dist
     203.20, 210.96, 225.00, 251.55, 288.45, 315.00, 329.04, 336.80,
     215.40, 225.00, 239.04, 258.69, 281.31, 300.96, 315.00, 324.60,
     225.00, 234.60, 246.80, 261.87, 278.13, 293.20, 305.40, 315.00,
-};
+  };
   std::vector<ptWithDeviation> localCloud;
   for (int y = 0 ; y <= ToFWidth * (ToFWidth - 1) ; y += ToFWidth) {
     for (int x = ToFWidth - 1 ; x >= 0 ; x--) {
