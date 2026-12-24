@@ -65,7 +65,7 @@ static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCo
 }
 
 #define RANSAC_FAIL -1
-static plane runRANSAC(std::mt19937& gen, std::vector<ptWithDeviation>& localCloud) {
+static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& localCloud) {
   if (localCloud.size() < 3) {
     plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
     return newPlane;
@@ -179,7 +179,7 @@ static void advanceIteration() {
   xSemaphoreGive(locationsMutex);
 }
 
-static void runMatching(std::array<int, 64>& pdist, std::mt19937& gen) {
+static void runMatching(std::array<int, 64>& pdist, std::minstd_rand& gen) {
   vTaskDelay(watchdog_delay);
   VL53L5CX_ResultsData distData;
   xSemaphoreTake(i2cMutex, portMAX_DELAY);
@@ -214,8 +214,7 @@ static void runMatching(std::array<int, 64>& pdist, std::mt19937& gen) {
 
 static void surfaceMatcher(void * pvParameters) {
   std::array<int, 64> pdist{};
-  std::random_device randDevice;
-  std::mt19937 gen(randDevice());
+  std::minstd_rand gen(std::random_device{}());
   for(;;) {
     runMatching(pdist, gen);
   }
