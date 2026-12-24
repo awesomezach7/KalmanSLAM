@@ -66,13 +66,11 @@ def main():
         wxyz = tf.SO3.from_quaternion_xyzw(xyzw = np.array([0.0, 0.0, 0.0, 1.0])).wxyz,
         position = (0, 0, 0)
     )
-    walls = server.scene.add_gaussian_splats(
-        "/Walls",
-        centers = np.ndarray((0, 3)),
-        covariances = np.ndarray((0, 3, 3)),
-        rgbs = np.ndarray((0, 3)),
-        opacities = np.ndarray((0, 1))
-    )
+    walls = None
+    centers_list = []
+    covs_list = []
+    WALL_RGB = [240, 140, 40]
+    WALL_OPACITY = 0.6
     cloud = server.scene.add_point_cloud(
         "/RecentCloud",
         points = np.ndarray((0, 3)),
@@ -102,19 +100,26 @@ def main():
                     if descriptorString.strip() == "planeUpdate:":
                         print("update received")
                         try:
-                            if step_through:
-                                centersData = np.ndarray([floats[0], floats[1], floats[2]])
-                                covariancesData = np.ndarray([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
-                                inputQueue.append(0)
-                                inputQueue.append(centersData)
-                                inputQueue.append(covariancesData)
-                            else:
-                                walls.centers = np.vstack([walls.centers, [[floats[0], floats[1], floats[2]]]])
-                                walls.covariances = np.vstack([walls.covariances, [[[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]]]])
-                                walls.opacities = np.vstack([walls.opacities, [0.6]])
-                                walls.rgbs = np.vstack([walls.rgbs, [240, 140, 40]])
-                                print(walls.centers)
-                                print(walls.covariances)
+                            centers_list.append([floats[0], floats[1], floats[2]])
+                            covs_list.append([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
+
+                            if centers_list:
+                                centers = np.array(centers_list, dtype=np.float32)
+                                covs = np.array(covs_list, dtype=np.float32)
+                                N = len(centers)
+
+                                if walls is not None:
+                                    walls.remove()
+
+                                walls = server.scene.add_gaussian_splats(
+                                    "/Walls",
+                                    centers=centers,
+                                    covariances=covs,
+                                    rgbs=np.full((N, 3), WALL_RGB, dtype=np.float32),
+                                    opacities=np.full((N, 1), WALL_OPACITY, dtype=np.float32),
+                                )
+                                print(centers)
+                                print(covs)
                         except ValueError, IndexError:
                             print("exception")
                             SerialPort.flushInput()
@@ -123,8 +128,6 @@ def main():
                         try:
                             for i in range(0, (len(floats)//3)-1):
                                 cloud.points = np.vstack([cloud.points, [[floats[3*i], floats[3*i+1], floats[3*i+2]]]])
-                            print(walls.centers)
-                            print(walls.covariances)
                         except ValueError, IndexError:
                             print("exception")
                             SerialPort.flushInput()
