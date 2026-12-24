@@ -102,8 +102,6 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
       covariance += diff * diff.transpose() * i / (i + 1);
     }
     covariance = covariance/(matches-1);
-    String readable_mean = "1. x = " + String(mean.x()) + ", y = " + String(mean.y()) + ", z = " + String(mean.z());
-    serial_write(readable_mean);
     plane newPlane(covariance, mean, iteration);
     Eigen::Vector3f globalPos = newPlane.getMean() + position.cast<float>();
     cloud.pts.push_back({globalPos.x(), globalPos.y(), globalPos.z()});
@@ -206,8 +204,8 @@ static void runMatching(std::array<int, 64>& pdist, std::minstd_rand& gen) {
       plane globalizedNewPlane = globalizePlane(newPlane);
       std::vector<float> serialData = globalizedNewPlane.getSerialData();
       serial_write("planeUpdate: ", serialData);
-      String readable_mean = "2. x = " + String(serialData[0]) + ", y = " + String(serialData[1]) + ", z = " + String(serialData[2]);
-      serial_write(readable_mean);
+      String readable_cov = "(0, 0) = " + String(serialData[3]) + ", (1, 1) = " + String(serialData[7]) + ", (2, 2) = " + String(serialData[11]);
+      serial_write(readable_cov);
       //constrainByPlane(globalizedNewPlane);
     }
   }
