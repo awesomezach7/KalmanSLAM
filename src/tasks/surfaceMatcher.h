@@ -64,13 +64,7 @@ static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCo
   return {distribOne, distribTwo, distribThree};
 }
 
-#define RANSAC_FAIL -1
-#define MIN_MATCHES 12
-static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& localCloud) {
-  const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
-  if (localCloud.size() < MIN_MATCHES) {
-    return failPlane;
-  }
+static std::array<Eigen::Vector3f, 3> getRandomPoints(std::minstd_rand& gen, std::vector<ptWithDeviation> localCloud) {
   std::array<std::uniform_int_distribution<int>, 3> distros = makeIntDistros(localCloud.size());
   std::array<Eigen::Vector3f, 3> randPts;
   std::array<int, 3> rands = {-1, -1, -1};
@@ -86,6 +80,16 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
     randPts[i] = localCloud[rand].vec;
     i++;
   }
+}
+
+#define RANSAC_FAIL -1
+#define MIN_MATCHES 12
+static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& localCloud) {
+  const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
+  if (localCloud.size() < MIN_MATCHES) {
+    return failPlane;
+  }
+  std::array<Eigen::Vector3f, 3> randPts = getRandomPoints(gen, localCloud);
   Eigen::Vector3f unitNormal = (randPts[0]-randPts[1]).cross(randPts[0]-randPts[2]).normalized();
 
   std::vector<int> planeMatches;
