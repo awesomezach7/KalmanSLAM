@@ -6,8 +6,7 @@ class plane{
         ~plane();
         Eigen::Matrix3f getCov();
         Eigen::Vector3f getMean();
-        Eigen::Vector3f getUnitNorm();
-        float getNormMag();
+        Eigen::Vector3f getNormal();
         int getIteration();
         std::vector<float> getSerialData();
     private:
@@ -16,14 +15,9 @@ class plane{
         int iteration;
 };
 
-Eigen::Vector3f plane::getUnitNorm() {
+Eigen::Vector3f plane::getNormal() {
   Eigen::JacobiSVD<Eigen::Matrix3f> svd(getCov(), Eigen::ComputeThinU | Eigen::ComputeThinV);
-  return (svd.matrixU().col(2)).normalized();
-}
-
-float plane::getNormMag() {
-  Eigen::JacobiSVD<Eigen::Matrix3f> svd(getCov(), Eigen::ComputeThinU | Eigen::ComputeThinV);
-  return (svd.matrixU().col(2)).norm();
+  return (svd.matrixU().col(2));
 }
 
 Eigen::Matrix3f decompressCov(std::array<float, 6> compressed) {

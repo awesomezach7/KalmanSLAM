@@ -10,11 +10,11 @@ static float computeMahalanobisSqr(Eigen::Vector<float, 6> mean, Eigen::Matrix<f
 }
 
 static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
-  float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getUnitNorm().dot(newPlaneGlobal.getUnitNorm())));
+  float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getNormal().normalized().dot(newPlaneGlobal.getNormal().normalized())));
   if (dAngleRad >= HALF_PI) { //Quarters the possibilities immediately with low compute
     return false;
   }
-  Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlaneGlobal.getUnitNorm(), pastPlaneGlobal.getUnitNorm());
+  Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlaneGlobal.getNormal(), pastPlaneGlobal.getNormal());
   Eigen::Matrix<float, 6, 6> planeCovs = Eigen::Matrix<float, 6, 6>::Zero();
   planeCovs.topLeftCorner(3, 3) = newPlaneGlobal.getCov() + pastPlaneGlobal.getCov();
   Eigen::Matrix<float, 6, 6> covarianceSum = pathCovariances[newPlaneGlobal.getIteration()] + pathCovariances[pastPlaneGlobal.getIteration()] + planeCovs;
@@ -67,9 +67,9 @@ static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCo
 #define RANSAC_FAIL -1
 #define MIN_MATCHES 12
 static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& localCloud) {
+  const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
   if (localCloud.size() < MIN_MATCHES) {
-    plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
-    return newPlane;
+    return failPlane;
   }
   std::array<std::uniform_int_distribution<int>, 3> distros = makeIntDistros(localCloud.size());
   std::array<Eigen::Vector3f, 3> randPts;
@@ -108,6 +108,9 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
     }
     covariance = covariance/(matches-1);
     plane newPlane(covariance, mean, iteration);
+    if (newPlane.getNormal().norm() > 0.05) {
+      return failPlane;
+    }
     Eigen::Vector3f globalPos = newPlane.getMean() + position.cast<float>();
     cloud.pts.push_back({globalPos.x(), globalPos.y(), globalPos.z()});
     std::sort(planeMatches.rbegin(), planeMatches.rend());
@@ -118,8 +121,7 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
     }
     return newPlane;
   }
-  plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
-  return newPlane;
+  return failPlane;
 }
 
 static void sendCloudData(std::vector<ptWithDeviation> cloud) {
