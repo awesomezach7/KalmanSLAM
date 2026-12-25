@@ -163,7 +163,7 @@ static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData dist
       if (pdist[x+y] != distMeters && distMeters != 0 && (distData.target_status[x+y] == 5 || distData.target_status[x+y] == 9)) {
         double pitch_rad = ST_PITCH_ANGLES_DEG[63-(x+y)] * DEG_TO_RAD;
         double yaw_rad = ST_YAW_ANGLES_DEG[63-(x+y)] * DEG_TO_RAD;
-        double st_ray_dir_x = -std::cos(yaw_rad) * std::cos(pitch_rad) / std::sin(pitch_rad);
+        double st_ray_dir_x = std::cos(yaw_rad) * std::cos(pitch_rad) / std::sin(pitch_rad);
         double st_ray_dir_y = std::sin(yaw_rad) * std::cos(pitch_rad) / std::sin(pitch_rad);
         ptWithDeviation point;
         Eigen::Vector3d doubleVec({st_ray_dir_y * distMeters, st_ray_dir_x * distMeters, distMeters});
