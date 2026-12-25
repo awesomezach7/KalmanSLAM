@@ -10,11 +10,11 @@ static float computeMahalanobisSqr(Eigen::Vector<float, 6> mean, Eigen::Matrix<f
 }
 
 static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
-  float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getNormal().normalized().dot(newPlaneGlobal.getNormal().normalized())));
+  float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getUnitNormal().dot(newPlaneGlobal.getUnitNormal())));
   if (dAngleRad >= HALF_PI) { //Quarters the possibilities immediately with low compute
     return false;
   }
-  Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlaneGlobal.getNormal(), pastPlaneGlobal.getNormal());
+  Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlaneGlobal.getUnitNormal(), pastPlaneGlobal.getUnitNormal());
   Eigen::Matrix<float, 6, 6> planeCovs = Eigen::Matrix<float, 6, 6>::Zero();
   planeCovs.topLeftCorner(3, 3) = newPlaneGlobal.getCov() + pastPlaneGlobal.getCov();
   Eigen::Matrix<float, 6, 6> covarianceSum = pathCovariances[newPlaneGlobal.getIteration()] + pathCovariances[pastPlaneGlobal.getIteration()] + planeCovs;
@@ -86,8 +86,6 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
     randPts[i] = localCloud[rand].vec;
     i++;
   }
-  String randoms = "total = " + String(localCloud.size()) + ", first = " + String(rands[0]) + ", second = " + String(rands[1]) + ", third = " + String(rands[2]);
-  serial_write(randoms);
   Eigen::Vector3f unitNormal = (randPts[0]-randPts[1]).cross(randPts[0]-randPts[2]).normalized();
 
   std::vector<int> planeMatches;
@@ -108,7 +106,8 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
     }
     covariance = covariance/(matches-1);
     plane newPlane(covariance, mean, iteration);
-    if (newPlane.getNormal().norm() > 0.05) {
+    if (newPlane.getThickness() > 0.05) {
+      serial_write("Too thick: " + String(newPlane.getThickness()) + " meters");
       return failPlane;
     }
     Eigen::Vector3f globalPos = newPlane.getMean() + position.cast<float>();

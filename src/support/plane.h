@@ -1,12 +1,15 @@
 #include <ArduinoEigen.h>
 
+Eigen::JacobiSVD<Eigen::Matrix3f> svd(3, 3, Eigen::ComputeFullU);
+
 class plane{
     public:
         plane(Eigen::Matrix3f cov, Eigen::Vector3f meanIn, int i);
         ~plane();
         Eigen::Matrix3f getCov();
         Eigen::Vector3f getMean();
-        Eigen::Vector3f getNormal();
+        double getThickness();
+        Eigen::Vector3f getUnitNormal();
         int getIteration();
         std::vector<float> getSerialData();
     private:
@@ -15,8 +18,13 @@ class plane{
         int iteration;
 };
 
-Eigen::Vector3f plane::getNormal() {
-  Eigen::JacobiSVD<Eigen::Matrix3f> svd(getCov(), Eigen::ComputeThinU | Eigen::ComputeThinV);
+double plane::getThickness() {
+  svd.compute(getCov());
+  return svd.singularValues()[2];
+}
+
+Eigen::Vector3f plane::getUnitNormal() {
+  svd.compute(getCov());
   return (svd.matrixU().col(2));
 }
 
