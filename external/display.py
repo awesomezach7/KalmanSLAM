@@ -11,6 +11,7 @@ from collections import deque
 
 import struct
 
+Accumulate = True
 step_through = False
 breadboardScale = 2
 
@@ -126,7 +127,8 @@ def main():
                             SerialPort.flushOutput()
                     elif descriptorString.strip() == "recentCloud:":
                         try:
-                            cloud.points = np.ndarray((0,3))
+                            if (not Accumulate):
+                                cloud.points = np.ndarray((0,3))
                             for i in range(0, (len(floats)//3)-1):
                                 cloud.points = np.vstack([cloud.points, [[floats[3*i], floats[3*i+1], floats[3*i+2]]]])
                         except ValueError, IndexError:
