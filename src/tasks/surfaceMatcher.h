@@ -65,8 +65,9 @@ static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCo
 }
 
 #define RANSAC_FAIL -1
+#define MIN_MATCHES 12
 static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& localCloud) {
-  if (localCloud.size() < 3) {
+  if (localCloud.size() < MIN_MATCHES) {
     plane newPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
     return newPlane;
   }
@@ -97,9 +98,9 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
     }
   }
   int matches = planeMatches.size();
-  if (matches >= 12) {
-    Eigen::Vector3f mean;
-    Eigen::Matrix3f covariance;
+  if (matches >= MIN_MATCHES) {
+    Eigen::Vector3f mean = Eigen::Vector3f::Zero();
+    Eigen::Matrix3f covariance = Eigen::Matrix3f::Zero();
     for (int i = 0; i < matches; ++i) {
       Eigen::Vector3f diff = localCloud[planeMatches[i]].vec - mean;
       mean += diff / (i + 1);
@@ -206,7 +207,7 @@ static void runMatching(std::array<int, 64>& pdist, std::minstd_rand& gen) {
       n = 0;
       allPlanes.push_back(newPlane);
       plane globalizedNewPlane = globalizePlane(newPlane);
-      std::vector<float> serialData = newPlane.getSerialData();
+      std::vector<float> serialData = globalizedNewPlane.getSerialData();
       serial_write("planeUpdate: ", serialData);
       String readable_cov = String(serialData[3]) + ", " + String(serialData[4]) + ", " + String(serialData[5]) + ",";
       serial_write(readable_cov);
