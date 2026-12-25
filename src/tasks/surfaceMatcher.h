@@ -80,6 +80,7 @@ static std::array<Eigen::Vector3f, 3> getRandomPoints(std::minstd_rand& gen, std
     randPts[i] = localCloud[rand].vec;
     i++;
   }
+  return randPts;
 }
 
 #define RANSAC_FAIL -1
