@@ -30,7 +30,7 @@ static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
 static plane globalizePlane(plane inputPlane) {
   Eigen::Quaternionf quaternion = orientPath[inputPlane.getIteration()];
   Eigen::Vector3f position = path[inputPlane.getIteration()];
-  plane outputPlane (quaternion * inputPlane.getCov(), (quaternion * inputPlane.getMean()) + position, inputPlane.getIteration());
+  plane outputPlane (quaternion * inputPlane.getCov(), inputPlane.getMean() + position, inputPlane.getIteration());
   return outputPlane;
 }
 
@@ -77,12 +77,16 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
   for (auto& dist : distros) {
     int rand = dist(gen);
     for (const auto& prevRand : rands) {
-      rand += int(rand >= prevRand);
+      if ((prevRand != -1) && (rand >= prevRand)) {
+        rand++;
+      }
     }
     rands[i] = rand;
     randPts[i] = localCloud[rand].vec;
     i++;
   }
+  String randoms = "total = " + String(localCloud.size()) + ", first = " + String(rands[0]) + ", second = " + String(rands[1]) + ", third = " + String(rands[2]);
+  serial_write(randoms);
   Eigen::Vector3f unitNormal = (randPts[0]-randPts[1]).cross(randPts[0]-randPts[2]).normalized();
 
   std::vector<int> planeMatches;
@@ -202,10 +206,14 @@ static void runMatching(std::array<int, 64>& pdist, std::minstd_rand& gen) {
       n = 0;
       allPlanes.push_back(newPlane);
       plane globalizedNewPlane = globalizePlane(newPlane);
-      std::vector<float> serialData = globalizedNewPlane.getSerialData();
+      std::vector<float> serialData = newPlane.getSerialData();
       serial_write("planeUpdate: ", serialData);
-      String readable_cov = "(0, 0) = " + String(serialData[3]) + ", (1, 1) = " + String(serialData[7]) + ", (2, 2) = " + String(serialData[11]);
+      String readable_cov = String(serialData[3]) + ", " + String(serialData[4]) + ", " + String(serialData[5]) + ",";
       serial_write(readable_cov);
+      String readable_cov2 = String(serialData[6]) + ", " + String(serialData[7]) + ", " + String(serialData[8]) + ",";
+      serial_write(readable_cov2);
+      String readable_cov3 = String(serialData[9]) + ", " + String(serialData[10]) + ", " + String(serialData[11]);
+      serial_write(readable_cov3);
       //constrainByPlane(globalizedNewPlane);
     }
   }

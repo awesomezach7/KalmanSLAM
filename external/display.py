@@ -22,20 +22,23 @@ SerialPort.flushInput()
 SerialPort.flushOutput()
 time.sleep(1)
 
-def step(inputQueue, breadboard, walls):
+def cov_to_transform(cov: np.ndarray, n_std: float = 1.0):
+    # Eigendecomposition of symmetric covariance matrix
+    eigvals, eigvecs = np.linalg.eigh(cov)
+    
+    # Ensure a proper right-handed rotation matrix (det = +1)
+    if np.linalg.det(eigvecs) < 0:
+        eigvecs[:, 0] = -eigvecs[:, 0]
+        
+    scales = n_std * np.sqrt(np.maximum(eigvals, 1e-8))
+    wxyz = tf.SO3.from_matrix(eigvecs).wxyz
+    return scales, wxyz
+
+def step(inputQueue, breadboard):
     cloudUpdated = False
     while cloudUpdated == False:
         identifier = inputQueue.popleft()
-        if identifier == 0:
-            centersData = inputQueue.popleft()
-            covariancesData = inputQueue.popleft()
-            print("Plane updated")
-            walls.centers = np.vstack([walls.centers, centersData])
-            walls.covariances = np.vstack([walls.covariances, covariancesData])
-            walls.opacities = np.vstack([walls.opacities, [0.6]])
-            walls.rgbs = np.vstack([walls.rgbs, [255, 0, 0]])
-            cloudUpdated = True
-        elif identifier == 1:
+        if identifier == 1:
             poseData = inputQueue.popleft()
             print("Quaternion = ", poseData[0])
             print("Position = ", poseData[1])
@@ -66,11 +69,15 @@ def main():
         wxyz = tf.SO3.from_quaternion_xyzw(xyzw = np.array([0.0, 0.0, 0.0, 1.0])).wxyz,
         position = (0, 0, 0)
     )
-    walls = None
-    centers_list = []
-    covs_list = []
-    WALL_RGB = [240, 140, 40]
-    WALL_OPACITY = 0.6
+    sphere = trimesh.creation.icosphere(subdivisions=3, radius=1.0)
+    sphere.visual.vertex_colors = [240, 140, 40, 255]
+    covs = server.scene.add_batched_meshes_trimesh(
+        "/covs",
+        mesh=sphere,
+        batched_scales=np.ndarray((0, 3)),
+        batched_wxyzs=np.ndarray((0, 4)),
+        batched_positions=np.ndarray((0, 3)),
+    )
     cloud = server.scene.add_point_cloud(
         "/RecentCloud",
         points = np.ndarray((0, 3)),
@@ -82,7 +89,7 @@ def main():
     print("Press Ctrl+C to exit")
     if (step_through):
         button = server.gui.add_button(label="Step", color="indigo")
-        button.on_click(lambda _:(step(inputQueue, breadboard, walls)))
+        button.on_click(lambda _:(step(inputQueue, breadboard)))
     while True:
         try:
             Input = SerialPort.read(1)[0]
@@ -100,26 +107,20 @@ def main():
                     if descriptorString.strip() == "planeUpdate:":
                         print("update received")
                         try:
-                            centers_list.append([floats[0], floats[1], floats[2]])
-                            covs_list.append([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
+                            mean = np.array([floats[0], floats[1], floats[2]])
+                            cov = np.array([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
+                            scales, wxyz = cov_to_transform(cov, n_std=1.5)
+                            covs.batched_scales = np.append(covs.batched_scales, scales)
+                            covs.batched_wxyzs = np.append(covs.batched_wxyzs, wxyz)
+                            covs.batched_positions = np.append(covs.batched_positions, mean)
+                            #covs = server.scene.add_batched_meshes_trimesh(
+                            #    "/covs",
+                            #    mesh=sphere,
+                            #    scale=tuple(scales),
+                            #    wxyz=wxyz,
+                            #    position=mean,
+                            #)
 
-                            if centers_list:
-                                centers = np.array(centers_list, dtype=np.float32)
-                                covs = np.array(covs_list, dtype=np.float32)
-                                N = len(centers)
-
-                                if walls is not None:
-                                    walls.remove()
-
-                                walls = server.scene.add_gaussian_splats(
-                                    "/Walls",
-                                    centers=centers,
-                                    covariances=covs,
-                                    rgbs=np.full((N, 3), WALL_RGB, dtype=np.float32),
-                                    opacities=np.full((N, 1), WALL_OPACITY, dtype=np.float32),
-                                )
-                                print(centers)
-                                print(covs)
                         except ValueError, IndexError:
                             print("exception")
                             SerialPort.flushInput()
