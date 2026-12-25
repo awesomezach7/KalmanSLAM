@@ -125,9 +125,10 @@ static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& loca
 static void sendCloudData(std::vector<ptWithDeviation> cloud) {
   std::vector<float> binaryData;
   for (ptWithDeviation pt : cloud) {
-    binaryData.push_back(pt.vec.x());
-    binaryData.push_back(pt.vec.y());
-    binaryData.push_back(pt.vec.z());
+    Eigen::Vector3f vector = static_cast<Eigen::Quaternionf>(Orientation) * pt.vec;
+    binaryData.push_back(vector.x());
+    binaryData.push_back(vector.y());
+    binaryData.push_back(vector.z());
   }
   serial_write("recentCloud: ", binaryData);
 }

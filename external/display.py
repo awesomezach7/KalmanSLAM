@@ -105,7 +105,6 @@ def main():
                     num_floats = len(floatBytes) // 4
                     floats = struct.unpack(f'{num_floats}f', bytes(floatBytes))
                     if descriptorString.strip() == "planeUpdate:":
-                        print("update received")
                         try:
                             mean = np.array([floats[0], floats[1], floats[2]])
                             cov = np.array([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
@@ -127,6 +126,7 @@ def main():
                             SerialPort.flushOutput()
                     elif descriptorString.strip() == "recentCloud:":
                         try:
+                            cloud.points = np.ndarray((0,3))
                             for i in range(0, (len(floats)//3)-1):
                                 cloud.points = np.vstack([cloud.points, [[floats[3*i], floats[3*i+1], floats[3*i+2]]]])
                         except ValueError, IndexError:
