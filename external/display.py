@@ -11,7 +11,8 @@ from collections import deque
 
 import struct
 
-Accumulate = True
+Accumulate = False
+showPlanes = True
 step_through = False
 breadboardScale = 2
 
@@ -71,7 +72,12 @@ def main():
         position = (0, 0, 0)
     )
     sphere = trimesh.creation.icosphere(subdivisions=3, radius=1.0)
-    sphere.visual.vertex_colors = [240, 140, 40, 255]
+    #sphere.visual.vertex_colors = [240, 140, 40, 255]
+    material = trimesh.visual.material.PBRMaterial(
+    baseColorFactor=[240 / 255, 140 / 255, 40 / 255, 40 / 255],
+    alphaMode="BLEND",
+)
+    sphere.visual = trimesh.visual.TextureVisuals(material=material)
     covs = server.scene.add_batched_meshes_trimesh(
         "/covs",
         mesh=sphere,
@@ -110,9 +116,10 @@ def main():
                             mean = np.array([floats[0], floats[1], floats[2]])
                             cov = np.array([[floats[3], floats[4], floats[5]], [floats[6], floats[7], floats[8]], [floats[9], floats[10], floats[11]]])
                             scales, wxyz = cov_to_transform(cov, n_std=1.5)
-                            covs.batched_scales = np.append(covs.batched_scales, scales)
-                            covs.batched_wxyzs = np.append(covs.batched_wxyzs, wxyz)
-                            covs.batched_positions = np.append(covs.batched_positions, mean)
+                            if (showPlanes) :
+                                covs.batched_scales = np.append(covs.batched_scales, scales)
+                                covs.batched_wxyzs = np.append(covs.batched_wxyzs, wxyz)
+                                covs.batched_positions = np.append(covs.batched_positions, mean)
                             #covs = server.scene.add_batched_meshes_trimesh(
                             #    "/covs",
                             #    mesh=sphere,
