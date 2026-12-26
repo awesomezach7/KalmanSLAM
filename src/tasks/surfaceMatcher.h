@@ -31,9 +31,7 @@ static plane globalizePlane(plane inputPlane) {
   Eigen::Quaternionf quaternion = orientPath[inputPlane.getIteration()];
   Eigen::Vector3f position = path[inputPlane.getIteration()];
   Eigen::Matrix3f quat_conj = quaternion.toRotationMatrix();
-  serial_write("Before: " + String(inputPlane.getThickness(), 4));
   plane outputPlane (quat_conj * inputPlane.getCov() * quat_conj.transpose(), quaternion * inputPlane.getMean() + position, inputPlane.getIteration());
-  serial_write("After: " + String(outputPlane.getThickness(), 4));
   return outputPlane;
 }
 
