@@ -65,7 +65,8 @@ static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCo
   return {distribOne, distribTwo, distribThree};
 }
 
-static std::array<Eigen::Vector3f, 3> getRandomPoints(std::minstd_rand& gen, std::vector<ptWithDeviation> localCloud) {
+static std::array<Eigen::Vector3f, 3> getRandomPoints(std::vector<ptWithDeviation> localCloud) {
+  static std::minstd_rand gen(std::random_device{}());
   std::array<std::uniform_int_distribution<int>, 3> distros = makeIntDistros(localCloud.size());
   std::array<Eigen::Vector3f, 3> randPts;
   std::array<int, 3> rands = {-1, -1, -1};
@@ -86,12 +87,12 @@ static std::array<Eigen::Vector3f, 3> getRandomPoints(std::minstd_rand& gen, std
 
 #define RANSAC_FAIL -1
 #define MIN_MATCHES 12
-static plane runRANSAC(std::minstd_rand& gen, std::vector<ptWithDeviation>& localCloud) {
+static plane runRANSAC(std::vector<ptWithDeviation>& localCloud) {
   const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
   if (localCloud.size() < MIN_MATCHES) {
     return failPlane;
   }
-  std::array<Eigen::Vector3f, 3> randPts = getRandomPoints(gen, localCloud);
+  std::array<Eigen::Vector3f, 3> randPts = getRandomPoints(localCloud);
   Eigen::Vector3f unitNormal = (randPts[0]-randPts[1]).cross(randPts[0]-randPts[2]).normalized();
 
   std::vector<int> planeMatches;
@@ -191,7 +192,7 @@ static void advanceIteration() {
   xSemaphoreGive(locationsMutex);
 }
 
-static void runMatching(std::array<int, 64>& pdist, std::minstd_rand& gen) {
+static void runMatching(std::array<int, 64>& pdist) {
   vTaskDelay(watchdog_delay);
   VL53L5CX_ResultsData distData;
   xSemaphoreTake(i2cMutex, portMAX_DELAY);
@@ -209,7 +210,7 @@ static void runMatching(std::array<int, 64>& pdist, std::minstd_rand& gen) {
   int startCloudSize = cloud.kdtree_get_point_count();
   while (n < 2 * pow(localCloud.size(), 2)) {
     n++;
-    plane newPlane = runRANSAC(gen, localCloud);
+    plane newPlane = runRANSAC(localCloud);
     if (newPlane.getIteration() != RANSAC_FAIL) {
       n = 0;
       allPlanes.push_back(newPlane);
@@ -233,8 +234,7 @@ static void runMatching(std::array<int, 64>& pdist, std::minstd_rand& gen) {
 
 static void surfaceMatcher(void * pvParameters) {
   std::array<int, 64> pdist{};
-  std::minstd_rand gen(std::random_device{}());
   for(;;) {
-    runMatching(pdist, gen);
+    runMatching(pdist);
   }
 }
