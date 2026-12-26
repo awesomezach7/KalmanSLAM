@@ -53,6 +53,28 @@ static void constrainByPlane(plane newPlaneGlobal) {
   }
 }
 
+static void usePlane(plane newPlane, std::vector<int> planeMatches, std::vector<ptWithDeviation>& localCloud) {
+  Eigen::Vector3f globalPos = newPlane.getMean() + position.cast<float>();
+  cloud.pts.push_back({globalPos.x(), globalPos.y(), globalPos.z()});
+  std::sort(planeMatches.rbegin(), planeMatches.rend());
+  for (int index : planeMatches) {
+    if (index < localCloud.size()) {
+      localCloud.erase(localCloud.begin() + index);
+    }
+  }
+  allPlanes.push_back(newPlane);
+  plane globalizedNewPlane = globalizePlane(newPlane);
+  std::vector<float> serialData = globalizedNewPlane.getSerialData();
+  serial_write("planeUpdate: ", serialData);
+  String readable_cov = String(serialData[3], 4) + ", " + String(serialData[4], 4) + ", " + String(serialData[5], 4) + ",";
+  serial_write(readable_cov);
+  String readable_cov2 = String(serialData[6], 4) + ", " + String(serialData[7], 4) + ", " + String(serialData[8], 4) + ",";
+  serial_write(readable_cov2);
+  String readable_cov3 = String(serialData[9], 4) + ", " + String(serialData[10], 4) + ", " + String(serialData[11], 4);
+  serial_write(readable_cov3);
+  //constrainByPlane(globalizedNewPlane);
+}
+
 struct ptWithDeviation {
   Eigen::Vector3f vec;
   double deviation;
@@ -85,12 +107,20 @@ static std::array<Eigen::Vector3f, 3> getRandomPoints(std::vector<ptWithDeviatio
   return randPts;
 }
 
-#define RANSAC_FAIL -1
+struct returnRANSAC {
+  plane storedPlane;
+  float score;
+  std::vector<int> planeMatches;
+  returnRANSAC(plane planeIn, float scoreIn, std::vector<int> planeMatchesIn) : storedPlane(planeIn), score(scoreIn), planeMatches(planeMatchesIn) {}
+};
+
+#define MIN_SCORE 2000
 #define MIN_MATCHES 12
-static plane runRANSAC(std::vector<ptWithDeviation>& localCloud) {
-  const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), RANSAC_FAIL);
+static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
+  static const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), 0);
+  static const returnRANSAC fail (failPlane, 0, {});
   if (localCloud.size() < MIN_MATCHES) {
-    return failPlane;
+    return fail;
   }
   std::array<Eigen::Vector3f, 3> randPts = getRandomPoints(localCloud);
   Eigen::Vector3f unitNormal = (randPts[0]-randPts[1]).cross(randPts[0]-randPts[2]).normalized();
@@ -113,20 +143,18 @@ static plane runRANSAC(std::vector<ptWithDeviation>& localCloud) {
     }
     covariance = covariance/(matches-1);
     plane newPlane(covariance, mean, iteration);
-    if (newPlane.getThickness() > 0.01) {
-      return failPlane;
+    if (newPlane.getDescendingDimensions()[2] > 0.01) {
+      return fail;
     }
-    Eigen::Vector3f globalPos = newPlane.getMean() + position.cast<float>();
-    cloud.pts.push_back({globalPos.x(), globalPos.y(), globalPos.z()});
-    std::sort(planeMatches.rbegin(), planeMatches.rend());
-    for (int index : planeMatches) {
-      if (index < localCloud.size()) {
-        localCloud.erase(localCloud.begin() + index);
-      }
-    }
-    return newPlane;
+    float score = float(matches) / newPlane.getRectPrismVolume();
+    returnRANSAC scoredNew (newPlane, score, planeMatches);
+    return scoredNew;
   }
-  return failPlane;
+  return fail;
+}
+
+static int ransacIterations(int cloudSize) {
+  return pow(cloudSize, 2);
 }
 
 static void sendCloudData(std::vector<ptWithDeviation> cloud) {
@@ -207,24 +235,19 @@ static void runMatching() {
   advanceIteration();
   std::vector<ptWithDeviation> localCloud = interpretDistances(distData);
   sendCloudData(localCloud);
+  plane nullPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), 0);
+  returnRANSAC bestScore (nullPlane, MIN_SCORE, {});
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
-  while (n < 2 * pow(localCloud.size(), 2)) {
+  while (n < ransacIterations(localCloud.size())) {
     n++;
-    plane newPlane = runRANSAC(localCloud);
-    if (newPlane.getIteration() != RANSAC_FAIL) {
+    returnRANSAC newPlane = runRANSAC(localCloud);
+    if (newPlane.score > bestScore.score) {
+      bestScore = newPlane;
+    }
+    if (bestScore.score > MIN_SCORE && n >= ransacIterations(localCloud.size())) {
       n = 0;
-      allPlanes.push_back(newPlane);
-      plane globalizedNewPlane = globalizePlane(newPlane);
-      std::vector<float> serialData = globalizedNewPlane.getSerialData();
-      serial_write("planeUpdate: ", serialData);
-      String readable_cov = String(serialData[3], 4) + ", " + String(serialData[4], 4) + ", " + String(serialData[5], 4) + ",";
-      serial_write(readable_cov);
-      String readable_cov2 = String(serialData[6], 4) + ", " + String(serialData[7], 4) + ", " + String(serialData[8], 4) + ",";
-      serial_write(readable_cov2);
-      String readable_cov3 = String(serialData[9], 4) + ", " + String(serialData[10], 4) + ", " + String(serialData[11], 4);
-      serial_write(readable_cov3);
-      //constrainByPlane(globalizedNewPlane);
+      usePlane(bestScore.storedPlane, bestScore.planeMatches, localCloud);
     }
   }
   int endCloudSize = cloud.kdtree_get_point_count();

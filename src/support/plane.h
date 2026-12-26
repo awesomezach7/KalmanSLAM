@@ -8,8 +8,9 @@ class plane{
         ~plane();
         Eigen::Matrix3f getCov();
         Eigen::Vector3f getMean();
-        double getThickness();
+        Eigen::Vector3f getDescendingDimensions();
         Eigen::Vector3f getUnitNormal();
+        float getRectPrismVolume();
         int getIteration();
         std::vector<float> getSerialData();
     private:
@@ -18,14 +19,18 @@ class plane{
         int iteration;
 };
 
-double plane::getThickness() {
-  svd.compute(getCov());
-  return svd.singularValues()[2];
+float plane::getRectPrismVolume() {
+  return getCov().determinant();
 }
 
 Eigen::Vector3f plane::getUnitNormal() {
   svd.compute(getCov());
   return (svd.matrixU().col(2));
+}
+
+Eigen::Vector3f plane::getDescendingDimensions() {
+  svd.compute(getCov());
+  return svd.singularValues();
 }
 
 Eigen::Matrix3f decompressCov(std::array<float, 6> compressed) {
