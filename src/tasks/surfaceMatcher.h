@@ -141,7 +141,8 @@ static void sendCloudData(std::vector<ptWithDeviation> cloud) {
 }
 
 // Very adapted from https://github.com/ferrolho/VL53L5CX-BNO08X-viewer/
-static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData distData, std::array<int, 64>& pdist) {
+static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData distData) {
+  static std::array<int, 64> pdist{};
   constexpr double ST_PITCH_ANGLES_DEG[64] = {
     59.00, 64.00, 67.50, 70.00, 70.00, 67.50, 64.00, 59.00,
     64.00, 70.00, 72.90, 74.90, 74.90, 72.90, 70.00, 64.00,
@@ -192,7 +193,7 @@ static void advanceIteration() {
   xSemaphoreGive(locationsMutex);
 }
 
-static void runMatching(std::array<int, 64>& pdist) {
+static void runMatching() {
   vTaskDelay(watchdog_delay);
   VL53L5CX_ResultsData distData;
   xSemaphoreTake(i2cMutex, portMAX_DELAY);
@@ -204,7 +205,7 @@ static void runMatching(std::array<int, 64>& pdist) {
     return;
   }
   advanceIteration();
-  std::vector<ptWithDeviation> localCloud = interpretDistances(distData, pdist);
+  std::vector<ptWithDeviation> localCloud = interpretDistances(distData);
   sendCloudData(localCloud);
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
@@ -233,8 +234,7 @@ static void runMatching(std::array<int, 64>& pdist) {
 }
 
 static void surfaceMatcher(void * pvParameters) {
-  std::array<int, 64> pdist{};
   for(;;) {
-    runMatching(pdist);
+    runMatching();
   }
 }
