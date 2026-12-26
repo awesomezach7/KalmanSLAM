@@ -30,7 +30,7 @@ static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
 static plane globalizePlane(plane inputPlane) {
   Eigen::Quaternionf quaternion = orientPath[inputPlane.getIteration()];
   Eigen::Vector3f position = path[inputPlane.getIteration()];
-  plane outputPlane (quaternion * inputPlane.getCov(), quaternion * inputPlane.getMean() + position, inputPlane.getIteration());
+  plane outputPlane (quaternion.conjugate() * inputPlane.getCov(), quaternion * inputPlane.getMean() + position, inputPlane.getIteration());
   return outputPlane;
 }
 
