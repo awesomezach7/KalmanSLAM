@@ -53,6 +53,11 @@ static void constrainByPlane(plane newPlaneGlobal) {
   }
 }
 
+struct ptWithDeviation {
+  Eigen::Vector3f vec;
+  double deviation;
+};
+
 static void usePlane(plane newPlane, std::vector<int> planeMatches, std::vector<ptWithDeviation>& localCloud) {
   Eigen::Vector3f globalPos = newPlane.getMean() + position.cast<float>();
   cloud.pts.push_back({globalPos.x(), globalPos.y(), globalPos.z()});
@@ -74,11 +79,6 @@ static void usePlane(plane newPlane, std::vector<int> planeMatches, std::vector<
   serial_write(readable_cov3);
   //constrainByPlane(globalizedNewPlane);
 }
-
-struct ptWithDeviation {
-  Eigen::Vector3f vec;
-  double deviation;
-};
 
 static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCount) {
   std::uniform_int_distribution<int> distribOne(0, ptCount-1);
@@ -154,7 +154,7 @@ static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
 }
 
 static int ransacIterations(int cloudSize) {
-  return pow(cloudSize, 2);
+  return pow(cloudSize, 2) / 16;
 }
 
 static void sendCloudData(std::vector<ptWithDeviation> cloud) {
