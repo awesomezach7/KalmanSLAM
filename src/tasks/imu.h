@@ -4,6 +4,7 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
   unsigned long startTime = micros();
   unsigned long elapsedTimeMicros;
   double elapsedTimeSeconds;
+  unsigned long lastUpdate = millis();
   
   Eigen::Vector3d velocity(0.0, 0.0, 0.0);
   
@@ -50,7 +51,10 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
       static_cast<float>(elapsedTimeSeconds * 1000.0)
     };
     xSemaphoreGive(locationsMutex);
-    serial_write("inertialUpdate: ", inertialUpdateData);
+    if (millis() - lastUpdate > 20) {
+      lastUpdate = millis();
+      serial_write("inertialUpdate: ", inertialUpdateData);
+    }
   }
 }
 
