@@ -208,7 +208,7 @@ static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData dist
 }
 
 static void advanceIteration() {
-  xSemaphoreTake(locationsMutex, portMAX_DELAY);
+  xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100));
   path.push_back(position.cast<float>());
   orientPath.push_back(Orientation.cast<float>());
   iteration = path.size() - 1;
@@ -218,7 +218,7 @@ static void advanceIteration() {
 static void runMatching() {
   vTaskDelay(watchdog_delay);
   VL53L5CX_ResultsData distData;
-  xSemaphoreTake(i2cMutex, portMAX_DELAY);
+  xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100));
   if (ToF.isDataReady() && ToF.getRangingData(&distData)) {
     xSemaphoreGive(i2cMutex);
     serial_write("ToF Data read");
