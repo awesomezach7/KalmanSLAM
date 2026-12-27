@@ -207,18 +207,25 @@ static std::vector<ptWithDeviation> interpretDistances(VL53L5CX_ResultsData dist
   return localCloud;
 }
 
-static void advanceIteration() {
-  xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100));
+static bool advanceIteration() {
+  if (xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+    serial_write("advanceIteration failed to access locationsMutex within 100ms");
+    return false;
+  }
   path.push_back(position.cast<float>());
   orientPath.push_back(Orientation.cast<float>());
   iteration = path.size() - 1;
   xSemaphoreGive(locationsMutex);
+  return true;
 }
 
 static void runMatching() {
   vTaskDelay(watchdog_delay);
   VL53L5CX_ResultsData distData;
-  xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100));
+  if (xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+    serial_write("runMatching failed to access i2cMutex within 100ms");
+    return;
+  }
   if (ToF.isDataReady() && ToF.getRangingData(&distData)) {
     xSemaphoreGive(i2cMutex);
     serial_write("ToF Data read");
@@ -226,7 +233,9 @@ static void runMatching() {
     xSemaphoreGive(i2cMutex);
     return;
   }
-  advanceIteration();
+  if (!advanceIteration()) {
+    return;
+  }
   std::vector<ptWithDeviation> localCloud = interpretDistances(distData);
   sendCloudData(localCloud);
   plane nullPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), 0);

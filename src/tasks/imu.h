@@ -16,44 +16,60 @@ static void imuIntegrator(Eigen::Vector3d accOffset, Eigen::Vector3d accVari, Ei
     elapsedTimeSeconds = double(elapsedTimeMicros) / 1000000.0;
     startTime = micros();
 
-    int32_t gyro[3];
-    xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100));
-    AccGyr.Get_G_Axes(gyro);
-    xSemaphoreGive(i2cMutex);
-    Eigen::Vector3d gyroscope = {static_cast<double>(gyro[0]), static_cast<double>(gyro[1]), static_cast<double>(gyro[2])};
-    gyroscope += gyroOffset;
-    double radConvert = elapsedTimeSeconds * (0.001) * (PI/180.0);
-    Eigen::Vector3d dAngleHalf = gyroscope * radConvert * (0.5);
-    xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100));
-    Orientation *= Eigen::Quaterniond(cos(dAngleHalf.norm()), sin(dAngleHalf[0]), 
-                                      sin(dAngleHalf[1]), sin(dAngleHalf[2]));
-    Orientation.normalize();
-    xSemaphoreGive(locationsMutex);
-
-    if (USE_ACCELEROMETER) {
-      int32_t acc[3];
-      xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100));
-      AccGyr.Get_X_Axes(acc);
+    if (xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+      serial_write("imuIntegrator failed to access i2cMutex within 100ms");
+    } else {
+      int32_t gyro[3];
+      AccGyr.Get_G_Axes(gyro);
       xSemaphoreGive(i2cMutex);
-      Eigen::Vector3d accelerometer = {static_cast<double>(acc[0]), static_cast<double>(acc[1]), static_cast<double>(acc[2])};
-      accelerometer = (accelerometer + accOffset) * gravAccel/1000;
-      xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100));
-      Eigen::Vector3d trueAccel(Orientation * accelerometer);
-      trueAccel[2] -= gravAccel;
-      velocity += trueAccel * elapsedTimeSeconds;
-      position += velocity * elapsedTimeSeconds;
+      Eigen::Vector3d gyroscope = {static_cast<double>(gyro[0]), static_cast<double>(gyro[1]), static_cast<double>(gyro[2])};
+      gyroscope += gyroOffset;
+      double radConvert = elapsedTimeSeconds * (0.001) * (PI/180.0);
+      Eigen::Vector3d dAngleHalf = gyroscope * radConvert * (0.5);
+      if (xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+        serial_write("imuIntegrator failed to access locationsMutex within 100ms");
+      } else {
+        Orientation *= Eigen::Quaterniond(cos(dAngleHalf.norm()), sin(dAngleHalf[0]), 
+                                          sin(dAngleHalf[1]), sin(dAngleHalf[2]));
+        Orientation.normalize();
+        xSemaphoreGive(locationsMutex);
+      }
     }
 
-    std::vector<float> inertialUpdateData = {
-      static_cast<float>(Orientation.w()), static_cast<float>(Orientation.x()), static_cast<float>(Orientation.y()), static_cast<float>(Orientation.z()),
-      static_cast<float>(position[0]), static_cast<float>(position[1]), static_cast<float>(position[2]),
-      static_cast<float>(velocity[0]), static_cast<float>(velocity[1]), static_cast<float>(velocity[2]),
-      static_cast<float>(elapsedTimeSeconds * 1000.0)
-    };
-    xSemaphoreGive(locationsMutex);
+    if (USE_ACCELEROMETER) {
+      if (xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+        serial_write("imuIntegrator failed to access i2cMutex within 100ms");
+      } else {
+        int32_t acc[3];
+        AccGyr.Get_X_Axes(acc);
+        xSemaphoreGive(i2cMutex);
+        Eigen::Vector3d accelerometer = {static_cast<double>(acc[0]), static_cast<double>(acc[1]), static_cast<double>(acc[2])};
+        accelerometer = (accelerometer + accOffset) * gravAccel/1000;
+        if (xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+          serial_write("imuIntegrator failed to access locationsMutex in 100ms");
+        } else {
+          Eigen::Vector3d trueAccel(Orientation * accelerometer);
+          trueAccel[2] -= gravAccel;
+          velocity += trueAccel * elapsedTimeSeconds;
+          position += velocity * elapsedTimeSeconds;
+          xSemaphoreGive(locationsMutex);
+        }
+      }
+    }
     if (millis() - lastUpdate > 20) {
-      lastUpdate = millis();
-      serial_write("inertialUpdate: ", inertialUpdateData);
+      if (xSemaphoreTake(locationsMutex, pdMS_TO_TICKS(100)) != pdTRUE) {
+        serial_write("imuIntegrator failed to access locationsMutex in 100ms");
+      } else {
+        std::vector<float> inertialUpdateData = {
+          static_cast<float>(Orientation.w()), static_cast<float>(Orientation.x()), static_cast<float>(Orientation.y()), static_cast<float>(Orientation.z()),
+          static_cast<float>(position[0]), static_cast<float>(position[1]), static_cast<float>(position[2]),
+          static_cast<float>(velocity[0]), static_cast<float>(velocity[1]), static_cast<float>(velocity[2]),
+          static_cast<float>(elapsedTimeSeconds * 1000.0)
+        };
+        xSemaphoreGive(locationsMutex);
+        lastUpdate = millis();
+        serial_write("inertialUpdate: ", inertialUpdateData);
+      }
     }
   }
 }
