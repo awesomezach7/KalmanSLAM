@@ -71,12 +71,6 @@ static void usePlane(plane newPlane, std::vector<int> planeMatches, std::vector<
   plane globalizedNewPlane = globalizePlane(newPlane);
   std::vector<float> serialData = globalizedNewPlane.getSerialData();
   serial_write("planeUpdate: ", serialData);
-  String readable_cov = String(serialData[3], 4) + ", " + String(serialData[4], 4) + ", " + String(serialData[5], 4) + ",";
-  serial_write(readable_cov);
-  String readable_cov2 = String(serialData[6], 4) + ", " + String(serialData[7], 4) + ", " + String(serialData[8], 4) + ",";
-  serial_write(readable_cov2);
-  String readable_cov3 = String(serialData[9], 4) + ", " + String(serialData[10], 4) + ", " + String(serialData[11], 4);
-  serial_write(readable_cov3);
   //constrainByPlane(globalizedNewPlane);
 }
 
@@ -154,7 +148,7 @@ static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
 }
 
 static int ransacIterations(int cloudSize) {
-  return pow(cloudSize, 2) / 16;
+  return cloudSize;
 }
 
 static void sendCloudData(std::vector<ptWithDeviation> cloud) {
@@ -234,11 +228,12 @@ static void runMatching() {
   }
   advanceIteration();
   std::vector<ptWithDeviation> localCloud = interpretDistances(distData);
-  sendCloudData(localCloud);
+  //sendCloudData(localCloud);
   plane nullPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), 0);
   returnRANSAC bestScore (nullPlane, MIN_SCORE, {});
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
+  serial_write("size " + String(localCloud.size()));
   while (n < ransacIterations(localCloud.size())) {
     n++;
     returnRANSAC newPlane = runRANSAC(localCloud);
@@ -246,10 +241,14 @@ static void runMatching() {
       bestScore = newPlane;
     }
     if (bestScore.score > MIN_SCORE && n >= ransacIterations(localCloud.size())) {
-      n = 0;
       usePlane(bestScore.storedPlane, bestScore.planeMatches, localCloud);
+      //serial_write("new size " + String(localCloud.size()));
+      if (localCloud.size() > MIN_MATCHES) {
+        n = 0;
+      }
     }
   }
+  serial_write("end size " + String(localCloud.size()));
   int endCloudSize = cloud.kdtree_get_point_count();
   if (endCloudSize != startCloudSize) {
     tree_index.addPoints(startCloudSize, endCloudSize-1);
