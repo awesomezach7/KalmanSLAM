@@ -108,7 +108,7 @@ struct returnRANSAC {
   returnRANSAC(plane planeIn, float scoreIn, std::vector<int> planeMatchesIn) : storedPlane(planeIn), score(scoreIn), planeMatches(planeMatchesIn) {}
 };
 
-#define MIN_SCORE 2000
+#define MIN_SCORE 20000000
 #define MIN_MATCHES 12
 static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
   static const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), 0);
@@ -228,7 +228,7 @@ static void runMatching() {
   }
   advanceIteration();
   std::vector<ptWithDeviation> localCloud = interpretDistances(distData);
-  //sendCloudData(localCloud);
+  sendCloudData(localCloud);
   plane nullPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), 0);
   returnRANSAC bestScore (nullPlane, MIN_SCORE, {});
   int n = 0;
@@ -242,7 +242,8 @@ static void runMatching() {
     }
     if (bestScore.score > MIN_SCORE && n >= ransacIterations(localCloud.size())) {
       usePlane(bestScore.storedPlane, bestScore.planeMatches, localCloud);
-      //serial_write("new size " + String(localCloud.size()));
+      serial_write("new size " + String(localCloud.size()));
+      serial_write("score " + String(bestScore.score));
       if (localCloud.size() > MIN_MATCHES) {
         n = 0;
       }
