@@ -7,7 +7,7 @@ struct logMessage {
 };
 
 #define SerialPort Serial
-static QueueHandle_t log_queue = xQueueCreate(16, sizeof(logMessage*));;
+static QueueHandle_t log_queue = xQueueCreate(32, sizeof(logMessage*));;
 static void serial_write(const String msg, std::vector<float> data = {}) {
   char * msgCopy = strdup(msg.c_str());
   if (msgCopy == NULL) {return;}
