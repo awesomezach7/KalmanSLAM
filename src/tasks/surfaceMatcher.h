@@ -1,23 +1,15 @@
 #include <random>
 
-static float computeMahalanobisSqr(Eigen::Vector<float, 6> mean, Eigen::Matrix<float, 6, 6> covariance) {
-  Eigen::LLT<Eigen::Matrix<float, 6, 6>> llt(covariance);
-  return mean.dot(llt.solve(mean));
-}
-
-static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
+static boolean doConstrain(plane pastPlane, plane newPlane) {
+  plane pastPlaneGlobal = globalizePlane(pastPlane);
+  plane newPlaneGlobal = globalizePlane(newPlane);
   float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getUnitNormal().dot(newPlaneGlobal.getUnitNormal())));
   if (dAngleRad >= PI/3) { //Quarters the possibilities immediately with low compute
     return false;
   }
-  Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlaneGlobal.getUnitNormal(), pastPlaneGlobal.getUnitNormal());
-  Eigen::Matrix<float, 6, 6> planeCovs = Eigen::Matrix<float, 6, 6>::Zero();
-  planeCovs.topLeftCorner(3, 3) = newPlaneGlobal.getCov() + pastPlaneGlobal.getCov();
-  Eigen::Matrix<float, 6, 6> covarianceSum = pathCovariances[newPlaneGlobal.getIteration()] + pathCovariances[pastPlaneGlobal.getIteration()] + planeCovs;
-  Eigen::Vector<float, 6> mean;
-  mean << (newPlaneGlobal.getMean() - pastPlaneGlobal.getMean()), (normalMappingQuaternion.toRotationMatrix().eulerAngles(2, 1, 0));
-  if (computeMahalanobisSqr(mean, covarianceSum) <= MAX_MAH_SQR) {
-    constraint planeConstraint(mean, covarianceSum, pastPlaneGlobal.getIteration(), newPlaneGlobal.getIteration());
+  constraint globalConstraint(pastPlaneGlobal, newPlaneGlobal);
+  if (globalConstraint.getPathlessMahalanobisSqr() <= MAX_MAH_SQR) {
+    constraint planeConstraint(pastPlane, newPlane);
     allConstraints.push_back(planeConstraint);
     return true;
   }
@@ -33,9 +25,9 @@ static plane globalizePlane(plane inputPlane) {
 }
 
 #define CLOSE_PLANE_COUNT 25
-static void constrainByPlane(plane newPlaneGlobal) {
+static void constrainByPlane(plane newPlane) {
   if (!cloud.pts.empty()) {
-    Eigen::Vector3f globalMean = newPlaneGlobal.getMean();
+    Eigen::Vector3f globalMean = globalizePlane(newPlane).getMean();
     const float query_pt[3] = {globalMean.x(), globalMean.y(), globalMean.z()};
     unsigned int ret_index[CLOSE_PLANE_COUNT];
     float out_dist_sqr[CLOSE_PLANE_COUNT];
@@ -44,8 +36,7 @@ static void constrainByPlane(plane newPlaneGlobal) {
 
     tree_index.findNeighbors(resultSet, query_pt);
     for (const auto& index : ret_index) {
-      plane pastPlaneGlobal = globalizePlane(allPlanes[index]);
-      doConstrain(pastPlaneGlobal, newPlaneGlobal);
+      doConstrain(allPlanes[index], newPlane);
     }
   }
 }
@@ -65,10 +56,9 @@ static void usePlane(plane newPlane, std::vector<int> planeMatches, std::vector<
     }
   }
   allPlanes.push_back(newPlane);
-  plane globalizedNewPlane = globalizePlane(newPlane);
-  std::vector<float> serialData = globalizedNewPlane.getSerialData();
+  std::vector<float> serialData = globalizePlane(newPlane).getSerialData();
   serial_write("planeUpdate: ", serialData);
-  constrainByPlane(globalizedNewPlane);
+  constrainByPlane(newPlane);
 }
 
 static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCount) {
