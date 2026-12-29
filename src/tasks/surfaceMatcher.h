@@ -242,7 +242,9 @@ static void runMatching() {
   returnRANSAC bestScore (nullPlane, MIN_SCORE, {});
   int n = 0;
   int startCloudSize = cloud.kdtree_get_point_count();
-  serial_write("size " + String(localCloud.size()));
+  if (DEBUG_PRINTS) {
+    serial_write("size " + String(localCloud.size()));
+  }
   while (n < ransacIterations(localCloud.size())) {
     n++;
     returnRANSAC newPlane = runRANSAC(localCloud);
@@ -252,8 +254,10 @@ static void runMatching() {
     if (bestScore.score > MIN_SCORE && n >= ransacIterations(localCloud.size())) {
       int prevSize = localCloud.size();
       usePlane(bestScore.storedPlane, bestScore.planeMatches, localCloud);
-      serial_write("new size " + String(localCloud.size()));
-      serial_write("score " + String(bestScore.score));
+      if (DEBUG_PRINTS) {
+        serial_write("new size " + String(localCloud.size()));
+        serial_write("score " + String(bestScore.score));
+      }
       if (prevSize >= localCloud.size() + MIN_MATCHES) {
         if (localCloud.size() > MIN_MATCHES) {
           n = 0;
@@ -264,7 +268,9 @@ static void runMatching() {
       }
     }
   }
-  serial_write("end size " + String(localCloud.size()));
+  if (DEBUG_PRINTS) {
+    serial_write("end size " + String(localCloud.size()));
+  }
   int endCloudSize = cloud.kdtree_get_point_count();
   if (endCloudSize != startCloudSize) {
     tree_index.addPoints(startCloudSize, endCloudSize-1);

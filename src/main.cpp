@@ -9,6 +9,7 @@
 #define POINT_PLANE_MAX_STDEVS 2
 #define MAX_MAH_SQR 12.6
 #define DO_ALIGN false
+#define DEBUG_PRINTS false
 
 //GLOBALS AND LIBRARIES
 
