@@ -260,13 +260,10 @@ static void runMatching() {
         serial_write("new size " + String(localCloud.size()));
         serial_write("score " + String(bestScore.score));
       }
-      if (prevSize >= localCloud.size() + MIN_MATCHES) {
+      if (prevSize >= localCloud.size()) {
         if (localCloud.size() > MIN_MATCHES) {
           n = 0;
         }
-      } else {
-        serial_write("previous size = " + String(prevSize));
-        serial_write("current size  = " + String(localCloud.size()));
       }
     }
   }
