@@ -264,6 +264,11 @@ static void runMatching() {
         if (localCloud.size() > MIN_MATCHES) {
           n = 0;
         }
+      } else {
+        if (DEBUG_PRINTS) {
+          serial_write("previous size = " + String(prevSize));
+          serial_write("current size  = " + String(localCloud.size()));
+        }
       }
     }
   }
