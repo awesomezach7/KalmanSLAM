@@ -140,7 +140,7 @@ static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
     if (newPlane.getDescendingDimensions()[2] > 0.01) {
       return fail;
     }
-    float score = float(matches) / max(newPlane.getRectPrismVolume(), float(0.00001));
+    float score = float(matches) * (newPlane.getDescendingDimensions()[1]/newPlane.getDescendingDimensions()[0])/ max(newPlane.getRectPrismVolume(), float(0.00001));
     returnRANSAC scoredNew (newPlane, score, planeMatches);
     return scoredNew;
   }
@@ -250,11 +250,17 @@ static void runMatching() {
       bestScore = newPlane;
     }
     if (bestScore.score > MIN_SCORE && n >= ransacIterations(localCloud.size())) {
+      int prevSize = localCloud.size();
       usePlane(bestScore.storedPlane, bestScore.planeMatches, localCloud);
       serial_write("new size " + String(localCloud.size()));
       serial_write("score " + String(bestScore.score));
-      if (localCloud.size() > MIN_MATCHES) {
-        n = 0;
+      if (prevSize >= localCloud.size() + MIN_MATCHES) {
+        if (localCloud.size() > MIN_MATCHES) {
+          n = 0;
+        }
+      } else {
+        serial_write("previous size = " + String(prevSize));
+        serial_write("current size  = " + String(localCloud.size()));
       }
     }
   }
