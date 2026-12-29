@@ -133,7 +133,7 @@ static void imuCalibrator(void * pvParameters) {
     "SerialLog",
     2048,
     NULL,
-    2,
+    4,
     &SerialLog,
     1
   );
