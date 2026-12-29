@@ -228,7 +228,9 @@ static void runMatching() {
   }
   if (ToF.isDataReady() && ToF.getRangingData(&distData)) {
     xSemaphoreGive(i2cMutex);
-    serial_write("ToF Data read");
+    if (DEBUG_PRINTS) {
+      serial_write("ToF Data read");
+    }
   } else {
     xSemaphoreGive(i2cMutex);
     return;
