@@ -108,7 +108,7 @@ struct returnRANSAC {
   returnRANSAC(plane planeIn, float scoreIn, std::vector<int> planeMatchesIn) : storedPlane(planeIn), score(scoreIn), planeMatches(planeMatchesIn) {}
 };
 
-#define MIN_SCORE 20000000
+#define MIN_SCORE 1000000
 #define MIN_MATCHES 12
 static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
   static const plane failPlane (Eigen::Matrix3f::Zero(), Eigen::Vector3f::Zero(), 0);
@@ -140,7 +140,7 @@ static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
     if (newPlane.getDescendingDimensions()[2] > 0.01) {
       return fail;
     }
-    float score = float(matches) / newPlane.getRectPrismVolume();
+    float score = float(matches) / max(newPlane.getRectPrismVolume(), float(0.00001));
     returnRANSAC scoredNew (newPlane, score, planeMatches);
     return scoredNew;
   }
