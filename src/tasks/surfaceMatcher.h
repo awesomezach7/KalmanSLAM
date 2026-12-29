@@ -1,9 +1,5 @@
 #include <random>
 
-static void makePlaneConstraint(Eigen::Vector<float, 6> mean, Eigen::Matrix<float, 6, 6> covariance, int pastIteration, int newIteration) {
-  
-}
-
 static float computeMahalanobisSqr(Eigen::Vector<float, 6> mean, Eigen::Matrix<float, 6, 6> covariance) {
   Eigen::LLT<Eigen::Matrix<float, 6, 6>> llt(covariance);
   return mean.dot(llt.solve(mean));
@@ -11,7 +7,7 @@ static float computeMahalanobisSqr(Eigen::Vector<float, 6> mean, Eigen::Matrix<f
 
 static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
   float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getUnitNormal().dot(newPlaneGlobal.getUnitNormal())));
-  if (dAngleRad >= HALF_PI) { //Quarters the possibilities immediately with low compute
+  if (dAngleRad >= PI/3) { //Quarters the possibilities immediately with low compute
     return false;
   }
   Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlaneGlobal.getUnitNormal(), pastPlaneGlobal.getUnitNormal());
@@ -21,7 +17,8 @@ static boolean doConstrain(plane pastPlaneGlobal, plane newPlaneGlobal) {
   Eigen::Vector<float, 6> mean;
   mean << (newPlaneGlobal.getMean() - pastPlaneGlobal.getMean()), (normalMappingQuaternion.toRotationMatrix().eulerAngles(2, 1, 0));
   if (computeMahalanobisSqr(mean, covarianceSum) <= MAX_MAH_SQR) {
-    makePlaneConstraint(mean, covarianceSum, pastPlaneGlobal.getIteration(), newPlaneGlobal.getIteration());
+    constraint planeConstraint(mean, covarianceSum, pastPlaneGlobal.getIteration(), newPlaneGlobal.getIteration());
+    allConstraints.push_back(planeConstraint);
     return true;
   }
   return false;
@@ -71,7 +68,7 @@ static void usePlane(plane newPlane, std::vector<int> planeMatches, std::vector<
   plane globalizedNewPlane = globalizePlane(newPlane);
   std::vector<float> serialData = globalizedNewPlane.getSerialData();
   serial_write("planeUpdate: ", serialData);
-  //constrainByPlane(globalizedNewPlane);
+  constrainByPlane(globalizedNewPlane);
 }
 
 static std::array<std::uniform_int_distribution<int>, 3> makeIntDistros(int ptCount) {
