@@ -20,7 +20,7 @@ class plane{
 };
 
 float plane::getRectPrismVolume() {
-  return getCov().determinant();
+  return std::abs(getCov().determinant());
 }
 
 Eigen::Vector3f plane::getUnitNormal() {
