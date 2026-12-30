@@ -1,27 +1,31 @@
 #include <random>
 
-static boolean doConstrain(plane pastPlane, plane newPlane) {
-  plane pastPlaneGlobal = globalizePlane(pastPlane);
-  plane newPlaneGlobal = globalizePlane(newPlane);
-  float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getUnitNormal().dot(newPlaneGlobal.getUnitNormal())));
-  if (dAngleRad >= PI/3) { //Quarters the possibilities immediately with low compute
-    return false;
-  }
-  constraint globalConstraint(pastPlaneGlobal, newPlaneGlobal);
-  if (globalConstraint.getPathlessMahalanobisSqr() <= MAX_MAH_SQR) {
-    constraint planeConstraint(pastPlane, newPlane);
-    allConstraints.push_back(planeConstraint);
-    return true;
-  }
-  return false;
-}
-
 static plane globalizePlane(plane inputPlane) {
   Eigen::Quaternionf quaternion = orientPath[inputPlane.getIteration()];
   Eigen::Vector3f position = path[inputPlane.getIteration()];
   Eigen::Matrix3f quat = quaternion.toRotationMatrix();
   plane outputPlane (quat * inputPlane.getCov() * quat.transpose(), quaternion * inputPlane.getMean() + position, inputPlane.getIteration());
   return outputPlane;
+}
+
+static boolean doConstrain(plane pastPlane, plane newPlane) {
+  plane pastPlaneGlobal = globalizePlane(pastPlane);
+  plane newPlaneGlobal = globalizePlane(newPlane);
+  float dAngleRad = std::acos(std::abs(pastPlaneGlobal.getUnitNormal().dot(newPlaneGlobal.getUnitNormal())));
+  if (dAngleRad >= PI/4) { //Quarters the possibilities immediately with low compute
+    return false;
+  }
+  //Eigen::Matrix<float, 6, 6> extraCovs = pathCovariances[newPlane.getIteration()] + pathCovariances[pastPlane.getIteration()];
+  constraint globalConstraint(pastPlaneGlobal, newPlaneGlobal);//, extraCovs);
+  serial_write(String(globalConstraint.getPathlessMahalanobisSqr()));
+  if (globalConstraint.getPathlessMahalanobisSqr() <= MAX_MAH_SQR) {
+    std::vector<float> globalConstraintLine = {newPlaneGlobal.getMean().x(), newPlaneGlobal.getMean().y(), newPlaneGlobal.getMean().z(), pastPlaneGlobal.getMean().x(), pastPlaneGlobal.getMean().y(), pastPlaneGlobal.getMean().z()};
+    serial_write("contraintLine: ", globalConstraintLine);
+    constraint planeConstraint(pastPlane, newPlane);
+    allConstraints.push_back(planeConstraint);
+    return true;
+  }
+  return false;
 }
 
 #define CLOSE_PLANE_COUNT 25
@@ -35,8 +39,8 @@ static void constrainByPlane(plane newPlane) {
     resultSet.init(ret_index, out_dist_sqr);
 
     tree_index.findNeighbors(resultSet, query_pt);
-    for (const auto& index : ret_index) {
-      doConstrain(allPlanes[index], newPlane);
+    for (int index = 0; index < resultSet.size(); index++) {
+      doConstrain(allPlanes[ret_index[index]], newPlane);
     }
   }
 }
@@ -124,7 +128,7 @@ static returnRANSAC runRANSAC(std::vector<ptWithDeviation>& localCloud) {
     }
     covariance = covariance/(matches-1);
     plane newPlane(covariance, mean, iteration);
-    if (newPlane.getDescendingDimensions()[2] > 0.01) {
+    if (newPlane.getDescendingDimensions()[2] > 0.05) {
       return fail;
     }
     float score = float(matches) * (newPlane.getDescendingDimensions()[1]/newPlane.getDescendingDimensions()[0])/ max(newPlane.getRectPrismVolume(), float(0.00001));

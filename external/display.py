@@ -91,6 +91,14 @@ def main():
         colors = (218, 165, 32),
         point_size = 0.02
     )
+    constraints = server.scene.add_arrows(
+        "/constraints",
+        points = np.ndarray((0, 2, 3)),
+        colors = (44, 146, 184),
+        shaft_radius = 0.02,
+        head_radius = 0.05,
+        head_length = 0.1
+    )
     
     print("Open your browser to http://localhost:8080")
     print("Press Ctrl+C to exit")
@@ -154,6 +162,14 @@ def main():
                                 breadboard.wxyz = tf.SO3.from_quaternion_xyzw(xyzw = np.array([floats[1], floats[2], floats[3], floats[0]])).wxyz
                                 breadboard.position = (floats[4], floats[5], floats[6])
                         except ValueError, IndexError:
+                            SerialPort.flushInput()
+                            SerialPort.flushOutput()
+                    elif descriptorString.strip() == "constraintLine:":
+                        try:
+                            line = np.array([[floats[0], floats[1], floats[2]], [floats[3], floats[4], floats[5]]])
+                            constraints.points = np.append(constraints.points, line)
+                        except ValueError, IndexError:
+                            print("exception")
                             SerialPort.flushInput()
                             SerialPort.flushOutput()
                 descriptorString = ""

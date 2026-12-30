@@ -3,7 +3,7 @@
 class constraint {
     public:
         constraint(Eigen::Matrix<float, 6, 6> covarianceIn, Eigen::Vector<float, 6> meanIn, int newIterationIn, int pastIterationIn);
-        constraint(plane pastPlane, plane newPlane);
+        constraint(plane pastPlane, plane newPlane, Eigen::Matrix<float, 6, 6> extraCovs);
         ~constraint();
         float getPathlessMahalanobisSqr();
         Eigen::Matrix<float, 6, 6> getCovariance();
@@ -24,14 +24,14 @@ constraint::constraint(Eigen::Matrix<float, 6, 6> covarianceIn, Eigen::Vector<fl
     pastIteration = pastIterationIn;
 }
 
-constraint::constraint(plane pastPlane, plane newPlane) {
+constraint::constraint(plane pastPlane, plane newPlane, Eigen::Matrix<float, 6, 6> extraCovs = Eigen::Matrix<float, 6, 6>::Zero()) {
     Eigen::Quaternionf normalMappingQuaternion = Eigen::Quaternionf::FromTwoVectors(newPlane.getUnitNormal(), pastPlane.getUnitNormal());
     Eigen::Matrix<float, 6, 6> planeCovs = Eigen::Matrix<float, 6, 6>::Zero();
     planeCovs.topLeftCorner(3, 3) = newPlane.getCov() + pastPlane.getCov();
-    Eigen::Matrix<float, 6, 6> covarianceSum = pathCovariances[newPlane.getIteration()] + pathCovariances[pastPlane.getIteration()] + planeCovs;
+    Eigen::Matrix<float, 6, 6> covarianceSum = extraCovs + planeCovs;
     Eigen::Vector<float, 6> meanIn;
     meanIn << (newPlane.getMean() - pastPlane.getMean()), (normalMappingQuaternion.toRotationMatrix().eulerAngles(2, 1, 0));
-    constraint(meanIn, covarianceSum, newPlane.getIteration(), pastPlane.getIteration());
+    constraint(covarianceSum, meanIn, newPlane.getIteration(), pastPlane.getIteration());
 }
 
 constraint::~constraint(){}

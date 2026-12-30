@@ -30,7 +30,8 @@ Eigen::Vector3f plane::getUnitNormal() {
 
 Eigen::Vector3f plane::getDescendingDimensions() {
   svd.compute(getCov());
-  return svd.singularValues();
+  Eigen::Vector3f variances = svd.singularValues();
+  return {sqrt(variances.x()), sqrt(variances.y()), sqrt(variances.z())};
 }
 
 Eigen::Matrix3f decompressCov(std::array<float, 6> compressed) {
